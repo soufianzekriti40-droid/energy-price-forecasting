@@ -1,0 +1,19 @@
+# Central configuration: no hardcoded values in code.
+paths:
+  raw: data/raw
+  interim: data/interim
+  processed: data/processed
+  reports: reports
+  models: models
+
+data:
+  start_date: "2020-01-01"
+  end_date: null            # null = up to today
+  target: day_ahead_price   # EUR/MWh
+  timezone: Europe/Berlin
+  resample_freq: "1h"
+
+# Filled in during Phase 1 after verifying current endpoints and terms.
+sources:
+  smard: {}
+  open_meteo: {}
