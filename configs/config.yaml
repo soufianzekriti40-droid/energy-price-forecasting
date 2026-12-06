@@ -12,8 +12,19 @@ data:
   target: day_ahead_price   # EUR/MWh
   timezone: Europe/Berlin
   resample_freq: "1h"
+  # From this moment SMARD's day-ahead prices are real 15-minute values.
+  # Before it, each hourly price is repeated four times (see docs/decisions.md, 005).
+  price_resolution_switch: "2025-10-01"
 
-# Filled in during Phase 1 after verifying current endpoints and terms.
 sources:
-  smard: {}
+  smard:
+    base_url: "https://www.smard.de/app/chart_data"
+    resolution: quarterhour
+    request:
+      timeout_seconds: 30
+      max_retries: 3
+    series:
+      price_day_ahead:
+        filter: 4169
+        region: DE-LU
   open_meteo: {}
