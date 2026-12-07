@@ -19,7 +19,7 @@ data:
 sources:
   smard:
     base_url: "https://www.smard.de/app/chart_data"
-    resolution: quarterhour
+    resolution: quarterhour   # default, a series can override it
     refresh_last_chunks: 2   # the newest weeks are still being filled, always re-download them
     request:
       timeout_seconds: 30
@@ -28,4 +28,39 @@ sources:
       price_day_ahead:
         filter: 4169
         region: DE-LU
+      # Forecasts: published before the price is set, valid model features.
+      load_forecast:           # ID 411 unverified, check against realized load in EDA
+        filter: 411
+        region: DE
+        resolution: hour
+      solar_forecast:
+        filter: 125
+        region: DE
+        resolution: hour
+      wind_onshore_forecast:
+        filter: 123
+        region: DE
+        resolution: hour
+      wind_offshore_forecast:
+        filter: 3791
+        region: DE
+        resolution: hour
+      # Realized values: only known afterwards. For analysis and lags of past days,
+      # never as features for the day being predicted (leakage).
+      load_realized:
+        filter: 410
+        region: DE
+        resolution: hour
+      solar_realized:
+        filter: 4068
+        region: DE
+        resolution: hour
+      wind_onshore_realized:
+        filter: 4067
+        region: DE
+        resolution: hour
+      wind_offshore_realized:
+        filter: 1225
+        region: DE
+        resolution: hour
   open_meteo: {}
