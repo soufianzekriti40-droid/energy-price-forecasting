@@ -12,6 +12,10 @@ from energy_forecast.utils.files import save_json_atomic
 
 logger = logging.getLogger(__name__)
 
+# A SMARD chunk holds one week. Weeks around a DST change differ by an hour in UTC,
+# which the settle margin absorbs.
+WEEK_MS = 7 * 24 * 3600 * 1000
+
 
 def select_chunks(timestamps: list[int], start_ms: int, end_ms: int) -> list[int]:
     """Pick the chunks that cover the period from start_ms to end_ms.
@@ -35,13 +39,17 @@ def chunk_path(raw_dir: Path, series_name: str, resolution: str, timestamp: int)
     return raw_dir / "smard" / series_name / resolution / f"{timestamp}.json"
 
 
-def needs_download(path: Path, timestamp: int, refresh: set[int]) -> bool:
+def needs_download(path: Path, period_end_ms: int, settle_hours: int) -> bool:
     """Decide whether a chunk must be downloaded.
 
-    Past weeks never change, so an existing file is kept. Chunks in `refresh`
-    (the newest weeks) are still being filled and are always downloaded again.
+    A file is final only if it was written at least `settle_hours` after the end
+    of its period. A file written earlier may be partial, so it is downloaded
+    again, however long ago that was.
     """
-    return timestamp in refresh or not path.exists()
+    if not path.exists():
+        return True
+    final_after = period_end_ms / 1000 + settle_hours * 3600
+    return path.stat().st_mtime < final_after
 
 
 def get_json(url: str, timeout: int, max_retries: int) -> dict:
@@ -79,25 +87,24 @@ def ingest_series(
     raw_dir: Path,
     start_ms: int,
     end_ms: int,
-    refresh_last: int,
+    settle_hours: int,
     timeout: int,
     max_retries: int,
     fetch: Callable[[str, int, int], Any] = get_json,
 ) -> dict[str, int]:
     """Download the raw weekly chunks of one SMARD series into raw_dir.
 
-    Existing files are skipped, except the newest `refresh_last` chunks of the
-    period, which are downloaded again because SMARD is still filling them.
+    Files that were written after their week had settled are kept. Everything
+    else (missing, or written while the week was still running) is downloaded.
     """
     index = fetch(index_url(base_url, filter_id, region, resolution), timeout, max_retries)
     selected = select_chunks(index["timestamps"], start_ms, end_ms)
-    refresh = set(selected[-refresh_last:]) if refresh_last > 0 else set()
 
     downloaded = 0
     skipped = 0
     for timestamp in selected:
         path = chunk_path(raw_dir, series_name, resolution, timestamp)
-        if not needs_download(path, timestamp, refresh):
+        if not needs_download(path, timestamp + WEEK_MS, settle_hours):
             skipped += 1
             continue
         url = chunk_url(base_url, filter_id, region, resolution, timestamp)

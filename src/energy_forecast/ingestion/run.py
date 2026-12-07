@@ -41,7 +41,7 @@ def main() -> None:
             raw_dir=raw_dir,
             start_ms=start_ms,
             end_ms=end_ms,
-            refresh_last=smard["refresh_last_chunks"],
+            settle_hours=smard["settle_hours"],
             timeout=smard["request"]["timeout_seconds"],
             max_retries=smard["request"]["max_retries"],
         )
