@@ -20,7 +20,7 @@ sources:
   smard:
     base_url: "https://www.smard.de/app/chart_data"
     resolution: quarterhour   # default, a series can override it
-    refresh_last_chunks: 2   # the newest weeks are still being filled, always re-download them
+    settle_hours: 48   # a chunk file is final only if written this long after its week ended
     request:
       timeout_seconds: 30
       max_retries: 3
