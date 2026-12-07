@@ -37,7 +37,7 @@ def main() -> None:
             series_name=name,
             filter_id=series["filter"],
             region=series["region"],
-            resolution=smard["resolution"],
+            resolution=series.get("resolution", smard["resolution"]),
             raw_dir=raw_dir,
             start_ms=start_ms,
             end_ms=end_ms,
