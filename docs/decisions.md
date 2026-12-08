@@ -14,5 +14,25 @@ No API keys needed, so the repo is reproducible by anyone. Verify access and ter
 ## 004: Model at hourly resolution
 SMARD's quarter-hour price series is back-filled with hourly values (each hour repeated four times) before the switch to 15-minute day-ahead prices. The model uses hourly prices: exact before the switch, the mean of four quarter-hours after. Raw 15-minute data is kept in data/raw/.
 
-## 005: Data checks before building
-Observed with a probe on 2026-12: chunks from 2018 to 2025-08 have four identical values per hour; chunks from 2026-01 have four different values. Exact switch date to be determined and recorded. Validation must detect this pattern.
+## 005: Resolution switch on 2025-10-01
+Probe of SMARD quarter-hour data: until 2025-09-30 each hourly day-ahead price is repeated four times. From 2025-10-01 00:00 (Europe/Berlin) the four values per hour differ, i.e. real 15-minute prices. The pipeline stores this switch date in the config, and validation checks that the pattern matches it.
+
+## 006: Never rely on row counts
+A week containing the autumn DST change (2025-10-26) has 676 quarter-hour points instead of 672, because that day has 25 hours. The pipeline works from timestamps (UTC), never from fixed row counts.
+
+## 007: Forecasts are features, realized values are not
+The day-ahead price for day D is set around midday on D-1. Forecasts of load, wind and solar for day D are known by then and may be used as features. Realized values for day D are not, and would leak the future. Realized values of earlier days are allowed (lags) and are used for analysis.
+
+## 008: Units and resolution of the supporting series
+In SMARD's quarter-hour series, load and generation values are about a quarter of the hourly ones (inferred from magnitudes: energy per interval). Resampling to hourly is therefore a sum for these and a mean for prices. To avoid conversion work, supporting series are downloaded in hourly resolution; only the price keeps quarter-hour. To be confirmed on real files in the cleaning step.
+
+## 009: Open questions on the forecast series
+Filter 411 (load forecast) is unverified; compare with realized load in EDA. SMARD offers day-ahead and intraday forecasts: find out which version filters 123, 125, 3791 and 411 deliver, since an intraday forecast is issued after the price is set.
+
+## 010: Weather from the reanalysis archive first
+Baseline weather comes from Open-Meteo's archive API (reanalysis), which covers 2020 onwards. Known limitation: it describes the weather that actually occurred, not the forecast available at prediction time, so results are slightly optimistic. Planned experiment: repeat with the Historical Forecast API (available from 2021 or 2022) and measure the difference. Probe on 2026-12-07: temperature_2m, wind_speed_10m, wind_speed_100m and shortwave_radiation are all available in UTC and m/s, complete up to the previous day. The documentation mentions a lag of about five days for the main dataset, so the newest days may come from a different source; check for a jump at that boundary in EDA.
+
+## 011: A cached file is final only if written after its period ended
+The first rule (always re-download the newest two chunks) failed silently if the pipeline was not run for several weeks: a chunk downloaded mid-week stayed partial forever. New rule: a file counts as final only if its modification time is at least `settle_hours` (48) after the end of its week; otherwise it is downloaded again. Limitation: relies on file modification times, so copying the data folder resets them. To be applied to the weather module as well..
+## 012: The file cache does not notice changed parameters
+Cached files are judged only by their modification time. If variables, coordinates or `end_date` (inside a finished year) change in the config, existing files are not refreshed. After such a change, delete `data/raw/open_meteo` (or `data/raw/smard`) and run again. Possible improvement: store the request parameters next to the data and compare them.
