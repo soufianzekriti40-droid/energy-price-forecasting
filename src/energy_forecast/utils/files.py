@@ -1,4 +1,4 @@
-"""Helpers for writing files safely."""
+"""Helpers for reading and writing files safely."""
 
 import json
 from pathlib import Path
@@ -20,3 +20,16 @@ def save_json_atomic(path: Path, data: Any) -> None:
     except BaseException:
         tmp.unlink(missing_ok=True)
         raise
+
+
+def needs_download(path: Path, period_end_ms: int, settle_hours: int) -> bool:
+    """Decide whether a cached file must be downloaded again.
+
+    A file is final only if it was written at least `settle_hours` after the end
+    of the period it covers. A file written earlier may be partial, so it is
+    downloaded again, however long ago that was.
+    """
+    if not path.exists():
+        return True
+    final_after = period_end_ms / 1000 + settle_hours * 3600
+    return path.stat().st_mtime < final_after

@@ -5,7 +5,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from energy_forecast.utils.files import save_json_atomic
+from energy_forecast.utils.files import needs_download, save_json_atomic
 from energy_forecast.utils.http import get_json
 
 logger = logging.getLogger(__name__)
@@ -35,19 +35,6 @@ def select_chunks(timestamps: list[int], start_ms: int, end_ms: int) -> list[int
 def chunk_path(raw_dir: Path, series_name: str, resolution: str, timestamp: int) -> Path:
     """Where a chunk is stored: one file per chunk, named by its start timestamp."""
     return raw_dir / "smard" / series_name / resolution / f"{timestamp}.json"
-
-
-def needs_download(path: Path, period_end_ms: int, settle_hours: int) -> bool:
-    """Decide whether a chunk must be downloaded.
-
-    A file is final only if it was written at least `settle_hours` after the end
-    of its period. A file written earlier may be partial, so it is downloaded
-    again, however long ago that was.
-    """
-    if not path.exists():
-        return True
-    final_after = period_end_ms / 1000 + settle_hours * 3600
-    return path.stat().st_mtime < final_after
 
 
 def index_url(base_url: str, filter_id: int, region: str, resolution: str) -> str:
