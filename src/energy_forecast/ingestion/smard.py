@@ -1,14 +1,12 @@
 """Download raw data from SMARD."""
 
 import logging
-import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-import requests
-
 from energy_forecast.utils.files import save_json_atomic
+from energy_forecast.utils.http import get_json
 
 logger = logging.getLogger(__name__)
 
@@ -50,23 +48,6 @@ def needs_download(path: Path, period_end_ms: int, settle_hours: int) -> bool:
         return True
     final_after = period_end_ms / 1000 + settle_hours * 3600
     return path.stat().st_mtime < final_after
-
-
-def get_json(url: str, timeout: int, max_retries: int) -> dict:
-    """GET a URL and return its JSON, retrying with growing waits on failure."""
-    if max_retries < 1:
-        raise ValueError("max_retries must be at least 1")
-    for attempt in range(1, max_retries + 1):
-        try:
-            response = requests.get(url, timeout=timeout)
-            response.raise_for_status()
-            return response.json()
-        except requests.RequestException as error:
-            if attempt == max_retries:
-                raise
-            wait = 2**attempt
-            logger.warning("Request failed (%s), retry %d in %ds", error, attempt, wait)
-            time.sleep(wait)
 
 
 def index_url(base_url: str, filter_id: int, region: str, resolution: str) -> str:
