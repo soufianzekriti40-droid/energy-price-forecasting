@@ -34,3 +34,5 @@ Baseline weather comes from Open-Meteo's archive API (reanalysis), which covers 
 
 ## 011: A cached file is final only if written after its period ended
 The first rule (always re-download the newest two chunks) failed silently if the pipeline was not run for several weeks: a chunk downloaded mid-week stayed partial forever. New rule: a file counts as final only if its modification time is at least `settle_hours` (48) after the end of its week; otherwise it is downloaded again. Limitation: relies on file modification times, so copying the data folder resets them. To be applied to the weather module as well..
+## 012: The file cache does not notice changed parameters
+Cached files are judged only by their modification time. If variables, coordinates or `end_date` (inside a finished year) change in the config, existing files are not refreshed. After such a change, delete `data/raw/open_meteo` (or `data/raw/smard`) and run again. Possible improvement: store the request parameters next to the data and compare them.

@@ -8,7 +8,7 @@ paths:
 
 data:
   start_date: "2020-01-01"
-  end_date: null            # null = up to today
+  end_date: null            # null = up to today (weather: up to yesterday)
   target: day_ahead_price   # EUR/MWh
   timezone: Europe/Berlin
   resample_freq: "1h"
@@ -63,4 +63,34 @@ sources:
         filter: 1225
         region: DE
         resolution: hour
-  open_meteo: {}
+
+  open_meteo:
+    base_url: "https://archive-api.open-meteo.com/v1/archive"
+    variables:
+      - temperature_2m
+      - wind_speed_10m
+      - wind_speed_100m
+      - shortwave_radiation
+    wind_speed_unit: ms
+    timezone: UTC
+    settle_hours: 48
+    request:
+      timeout_seconds: 30
+      max_retries: 3
+    # Approximate coordinates, chosen to cover wind (north, sea), load (large cities), solar (south).
+    locations:
+      hamburg:
+        latitude: 53.55
+        longitude: 10.00
+      north_sea:
+        latitude: 54.5
+        longitude: 7.0
+      berlin:
+        latitude: 52.52
+        longitude: 13.40
+      frankfurt:
+        latitude: 50.11
+        longitude: 8.68
+      munich:
+        latitude: 48.14
+        longitude: 11.58
