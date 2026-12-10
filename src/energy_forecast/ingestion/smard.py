@@ -32,9 +32,14 @@ def select_chunks(timestamps: list[int], start_ms: int, end_ms: int) -> list[int
     return [ts for ts in ordered if first <= ts <= end_ms]
 
 
+def chunk_dir(raw_dir: Path, series_name: str, resolution: str) -> Path:
+    """Folder holding all chunk files of one series (also read by the cleaning stage)."""
+    return raw_dir / "smard" / series_name / resolution
+
+
 def chunk_path(raw_dir: Path, series_name: str, resolution: str, timestamp: int) -> Path:
     """Where a chunk is stored: one file per chunk, named by its start timestamp."""
-    return raw_dir / "smard" / series_name / resolution / f"{timestamp}.json"
+    return chunk_dir(raw_dir, series_name, resolution) / f"{timestamp}.json"
 
 
 def index_url(base_url: str, filter_id: int, region: str, resolution: str) -> str:
