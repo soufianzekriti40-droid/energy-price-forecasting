@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+import pandas as pd
+
 
 def save_json_atomic(path: Path, data: Any) -> None:
     """Write JSON so that `path` is either complete or absent, never half-written.
@@ -16,6 +18,18 @@ def save_json_atomic(path: Path, data: Any) -> None:
     try:
         with tmp.open("w", encoding="utf-8") as file:
             json.dump(data, file)
+        tmp.replace(path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+def save_parquet_atomic(path: Path, frame: pd.DataFrame) -> None:
+    """Write a table as Parquet with the same temporary-file-then-rename safety."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    try:
+        frame.to_parquet(tmp)
         tmp.replace(path)
     except BaseException:
         tmp.unlink(missing_ok=True)

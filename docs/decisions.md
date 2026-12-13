@@ -40,8 +40,18 @@ Cached files are judged only by their modification time. If variables, coordinat
 
 ## 013: Hourly price is the mean of four quarter-hours, incomplete hours stay empty
 The price is read at quarter-hour resolution and averaged to hours. Before 2025-10-01 the four values are identical, so the mean returns the original hourly price; afterwards it is a real average. An hour with fewer than four values becomes NaN instead of an average of fewer values. Gaps are not filled during cleaning; validation reports them.
+
 ## 014: Weather files must be in UTC, and the reader checks it
 A weather response in another time zone would shift the data by one or two hours without any error. The reader refuses any file whose time zone is not UTC/GMT. Open: radiation is the mean of the preceding hour; its alignment with SMARD's hourly stamps is checked against realized solar generation when the table is joined.
 
 ## 015: Gaps found in the price series
 On 2026-12-10 the hourly price had two blocks of empty hours: the whole of 2026-11-21 (Berlin time, 24 hours) inside the history, and the days not yet published or downloaded at the end. The first is a null in SMARD's own files, cause unknown. Cleaning leaves gaps empty; validation reports them and the model stage drops rows without a target. Open: is 2026-11-21 empty in the other series as well, and does a re-download fill it?
+
+## 016: The hourly table has a complete UTC timeline
+`data/interim/hourly.parquet` has one row for every UTC hour from the start date (midnight Berlin time, converted to UTC) to the last hour any source has data. Hours without data stay empty; nothing is filled in. Inputs must be in UTC, on whole hours, with unique column names, otherwise the build stops. A quarter-hourly series needs `to_hourly: mean` in the config.
+
+## 017: Extensions planned after the core works
+Not part of Phases 1 to 3: prices of neighbouring zones (SMARD offers them; verify the filter IDs first), judging forecasts by simulated battery earnings as well as by error, and probabilistic forecasts (ranges). Open: which of them are worth the time once the baseline model exists.
+
+## 018: Inventory of gaps in the hourly table (2026-12-13)
+The table has 60,936 rows (every UTC hour from 2020-01-01 00:00 Berlin to 2026-12-13 23:00 Berlin) and 29 columns. Gaps, each a block of 24 consecutive hours, i.e. one whole Berlin calendar day: price_day_ahead on 2026-11-21; load_forecast on 2020-01-31; solar_forecast and wind_onshore_forecast on 2026-12-11. wind_offshore_forecast has none. The four realized series are empty for the last 10 hours (not yet published). All 20 weather columns are empty for 24 hours, apparently 1 at the start and 23 at the end (the archive stops the day before). This answers the open question in 015: the missing price day is not missing in the other series. Validation rule: report every gap, tolerate gaps at the ends of the table, fail on a gap in the middle longer than a configurable limit; the model stage drops rows without a price.
