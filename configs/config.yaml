@@ -28,6 +28,7 @@ sources:
       price_day_ahead:
         filter: 4169
         region: DE-LU
+        to_hourly: mean   # 15-minute prices are averaged to hours
       # Forecasts: published before the price is set, valid model features.
       load_forecast:           # ID 411 unverified, check against realized load in EDA
         filter: 411
