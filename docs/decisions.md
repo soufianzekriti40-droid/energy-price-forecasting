@@ -40,3 +40,8 @@ Cached files are judged only by their modification time. If variables, coordinat
 
 ## 013: Hourly price is the mean of four quarter-hours, incomplete hours stay empty
 The price is read at quarter-hour resolution and averaged to hours. Before 2025-10-01 the four values are identical, so the mean returns the original hourly price; afterwards it is a real average. An hour with fewer than four values becomes NaN instead of an average of fewer values. Gaps are not filled during cleaning; validation reports them.
+## 014: Weather files must be in UTC, and the reader checks it
+A weather response in another time zone would shift the data by one or two hours without any error. The reader refuses any file whose time zone is not UTC/GMT. Open: radiation is the mean of the preceding hour; its alignment with SMARD's hourly stamps is checked against realized solar generation when the table is joined.
+
+## 015: Gaps found in the price series
+On 2026-12-10 the hourly price had two blocks of empty hours: the whole of 2026-11-21 (Berlin time, 24 hours) inside the history, and the days not yet published or downloaded at the end. The first is a null in SMARD's own files, cause unknown. Cleaning leaves gaps empty; validation reports them and the model stage drops rows without a target. Open: is 2026-11-21 empty in the other series as well, and does a re-download fill it?

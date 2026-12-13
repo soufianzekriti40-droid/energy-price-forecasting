@@ -30,9 +30,14 @@ def year_end_ms(year: int) -> int:
     return int(datetime(year + 1, 1, 1, tzinfo=UTC).timestamp() * 1000)
 
 
+def weather_dir(raw_dir: Path, location: str) -> Path:
+    """Folder holding all yearly files of one location (also read by the cleaning stage)."""
+    return raw_dir / "open_meteo" / location
+
+
 def weather_path(raw_dir: Path, location: str, year: int) -> Path:
     """Where a year of weather for one location is stored."""
-    return raw_dir / "open_meteo" / location / f"{year}.json"
+    return weather_dir(raw_dir, location) / f"{year}.json"
 
 
 def build_url(
