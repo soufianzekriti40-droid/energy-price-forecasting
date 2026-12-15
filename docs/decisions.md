@@ -55,3 +55,6 @@ Not part of Phases 1 to 3: prices of neighbouring zones (SMARD offers them; veri
 
 ## 018: Inventory of gaps in the hourly table (2026-12-13)
 The table has 60,936 rows (every UTC hour from 2020-01-01 00:00 Berlin to 2026-12-13 23:00 Berlin) and 29 columns. Gaps, each a block of 24 consecutive hours, i.e. one whole Berlin calendar day: price_day_ahead on 2026-11-21; load_forecast on 2020-01-31; solar_forecast and wind_onshore_forecast on 2026-12-11. wind_offshore_forecast has none. The four realized series are empty for the last 10 hours (not yet published). All 20 weather columns are empty for 24 hours, apparently 1 at the start and 23 at the end (the archive stops the day before). This answers the open question in 015: the missing price day is not missing in the other series. Validation rule: report every gap, tolerate gaps at the ends of the table, fail on a gap in the middle longer than a configurable limit; the model stage drops rows without a price.
+
+## 019: The missing price day 2026-11-21 is confirmed in SMARD's own data
+Test on 2026-12-13: the price file of that week was deleted and downloaded again; after rebuilding the table the price still had 24 empty hours. The gap is not caused by our cache.
