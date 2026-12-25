@@ -17,13 +17,15 @@ def main() -> None:
     config = load_config()
     raw_dir = PROJECT_ROOT / config["paths"]["raw"]
     smard = config["sources"]["smard"]
-    locations = list(config["sources"]["open_meteo"]["locations"])
+    weather = config["sources"]["open_meteo"]
 
     parts = [
         load_smard_hourly(raw_dir, name, spec, smard["resolution"])
         for name, spec in smard["series"].items()
     ]
-    parts.append(read_weather(raw_dir, locations))
+    parts.append(
+        read_weather(raw_dir, list(weather["locations"]), weather.get("label_shift_hours"))
+    )
 
     start = pd.Timestamp(str(config["data"]["start_date"]), tz=config["data"]["timezone"])
     table = build_table(parts, start.tz_convert("UTC"))

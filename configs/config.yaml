@@ -74,6 +74,9 @@ sources:
       - shortwave_radiation
     wind_speed_unit: ms
     timezone: UTC
+    # A value stamped T is relabelled T + shift (in hours), per variable (decision 020).
+    label_shift_hours:
+      shortwave_radiation: -1
     settle_hours: 48
     request:
       timeout_seconds: 30
