@@ -5,6 +5,7 @@ description = "End-to-end ML pipeline for German day-ahead electricity price for
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+    "matplotlib>=3.11.2",
     "pandas>=2.2",
     "pyarrow>=26.0.1",
     "pyyaml>=6.0",
