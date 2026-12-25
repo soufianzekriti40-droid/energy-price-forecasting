@@ -98,3 +98,19 @@ sources:
       munich:
         latitude: 48.14
         longitude: 11.58
+
+
+validation:
+  max_gap_hours:      # how long an empty stretch may be, by where it sits in the table
+    middle: 48
+    start: 3
+    end: 168
+  ranges:             # sanity bounds matched by column-name prefix, first match wins
+    price_day_ahead: [-500, 4000]
+    load_: [25000, 100000]
+    solar_: [0, 100000]
+    wind_onshore_: [0, 100000]
+    wind_offshore_: [0, 30000]
+    temperature_2m_: [-40, 50]
+    wind_speed_: [0, 60]
+    shortwave_radiation_: [0, 1500]

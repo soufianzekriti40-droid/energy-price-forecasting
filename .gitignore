@@ -26,3 +26,6 @@ mlruns/
 .vscode/
 .idea/
 .DS_Store
+
+reports/*
+!reports/.gitkeep
