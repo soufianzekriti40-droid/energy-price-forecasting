@@ -58,3 +58,6 @@ The table has 60,936 rows (every UTC hour from 2020-01-01 00:00 Berlin to 2026-1
 
 ## 019: The missing price day 2026-11-21 is confirmed in SMARD's own data
 Test on 2026-12-13: the price file of that week was deleted and downloaded again; after rebuilding the table the price still had 24 empty hours. The gap is not caused by our cache.
+
+## 020: Radiation is relabelled one hour earlier
+Test on 2026-12-25: correlation between the mean radiation of the five locations and realized solar generation, by shift in hours: -3: 0.8136, -2: 0.9204, -1: 0.9574, 0: 0.9174, 1: 0.8083, 2: 0.6485, 3: 0.4605. The best fit is -1: SMARD stamps the start of an hour, while Open-Meteo stamps radiation with the end of the hour it averages. The cleaning step moves each radiation value to the earlier stamp (`label_shift_hours` in the config). Effect: the last hour of each radiation column is empty. Open: temperature and wind are assumed to be instantaneous values and are not shifted; verify.
