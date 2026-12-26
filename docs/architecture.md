@@ -1,6 +1,6 @@
 # Architecture
 
-> Status: first draft (Phase 0). This document grows with the project. Sections marked *planned* are not built yet.
+> Status: Phase 1 (data pipeline) is complete. Phases 2 to 6 (features, models, evaluation, RAG explainer, API and Docker) are planned and not built yet. Last update: 2026-12-26.
 
 ## Goal
 
@@ -8,96 +8,96 @@ Forecast German day-ahead electricity prices (EUR/MWh) with a reproducible ML pi
 
 ## Data flow
 
+What exists today (Phase 1):
+
 ```
 configs/config.yaml  (controls every stage)
-        |
-SMARD ----------+
-                +--> ingestion --> data/raw --> cleaning --> data/interim --> validation
-Open-Meteo -----+                                                               |
-                                                                                v
-                              features --> data/processed --> training --> models/
-                                                                  |             |
-                                                    MLflow (tracks every run)   |
-                                                                  v             v
-                                           evaluation + SHAP --> reports/ (metrics, model card, EDA findings)
-                                                                  |
-                                                                  v
-                          RAG: chunk --> embed --> vector store --> retrieve --> LLM answer
-                                                                  ^                  |
-                                             user question -------+      cites the reports it used
+
+SMARD ------------+   data/raw/smard/<series>/<resolution>/<week>.json
+                  +-> ingestion -> data/raw/ -> cleaning -> data/interim/hourly.parquet -> validation -> reports/validation.json
+Open-Meteo -------+   data/raw/open_meteo/<location>/<year>.json
+```
+
+Planned (Phases 2 to 5):
+
+```
+hourly.parquet -> features -> training (tracked in MLflow) -> evaluation + SHAP -> reports/ (metrics, model card, findings)
+                                                                                      |
+                              user question -> retrieve -> LLM answer with citations <-+  (RAG over reports/)
 ```
 
 ## Design principles
 
-1. **Config drives code.** Dates, paths, locations and model parameters live in `configs/config.yaml`, not in the code.
-2. **Every stage reads one folder and writes another.** Each stage can be run, tested and debugged on its own.
-3. **Raw data is immutable.** Nothing edits `data/raw/`. Every later step can be rebuilt from it.
-4. **Data and models are not versioned in Git.** The repo holds code and configs, and the pipeline regenerates the rest.
-5. **Reports are the bridge to RAG.** The pipeline writes artifacts to `reports/`, and the RAG layer answers from them.
+1. **Config drives code.** Dates, series, locations, variables, limits and validation rules live in `configs/config.yaml`.
+2. **Every stage reads one folder and writes another.** Each stage can be run, tested and debugged alone.
+3. **Raw data is never edited.** Everything after ingestion can be rebuilt from `data/raw/`.
+4. **Data and models are not versioned in Git.** The repo holds code, configs and documents; the pipeline regenerates the rest.
+5. **UTC everywhere inside the pipeline.** Local time (Europe/Berlin) is only used for human-facing features such as hour of day. This avoids the 23 and 25 hour days of daylight saving.
+6. **Gaps stay visible.** Cleaning never fills missing values; validation reports them; the model stage decides what to do with them.
+7. **Fail loudly.** Inputs in the wrong time zone, a quarter-hourly series without an averaging rule, or a validation error stop the pipeline instead of passing quietly.
+8. **Forecasts are features, realized values are not.** The price of day D is set around midday on D-1, so only information available then may feed the model (decision 007).
 
-## Components
+## Components built (Phase 1)
 
-### Ingestion (*Phase 1*)
-- **Purpose:** download raw data from the sources and store it untouched.
-- **Input:** source endpoints and the date range from the config.
-- **Output:** raw files in `data/raw/`.
-- **Parameters:** start and end date, series to fetch, weather locations.
-- **Notes:** skips files already downloaded and retries on failure, so re-runs are fast and safe.
+### Ingestion (`src/energy_forecast/ingestion/`)
+- **Purpose:** download raw data and store it untouched.
+- **Input:** source endpoints, date range, series and locations from the config.
+- **Output:** `data/raw/smard/<series>/<resolution>/<week timestamp>.json` (9 series, one file per week) and `data/raw/open_meteo/<location>/<year>.json` (5 locations, one file per year).
+- **SMARD:** found through an index file per series; the day-ahead price is downloaded in quarter-hour resolution, the other eight series in hourly resolution.
+- **Open-Meteo:** archive API (reanalysis); temperature, wind speed at 10 m and 100 m, shortwave radiation; UTC timestamps, wind in m/s.
+- **Caching:** a file counts as final only if it was written at least `settle_hours` (48) after the end of its period; otherwise it is downloaded again. This works however long the pipeline was not run (decision 011).
+- **Shared helpers (`utils/`):** `get_json` (timeout, retries with growing waits), `save_json_atomic` and `save_parquet_atomic` (write to a temporary file, then rename), `needs_download` (the settle rule).
+- **Run:** `uv run python -m energy_forecast.ingestion.run`
 
-### Cleaning (*Phase 1*)
-- **Purpose:** put all sources on one consistent hourly timeline.
+### Cleaning (`src/energy_forecast/cleaning/`)
+- **Purpose:** turn thousands of raw files into one table with one row per hour.
 - **Input:** `data/raw/`.
-- **Output:** one merged table in `data/interim/`.
-- **Parameters:** time zone, target resolution.
-- **Notes:** handles time zones, daylight saving days (23 and 25 hours), mixed resolutions and missing values.
+- **Output:** `data/interim/hourly.parquet`: index `hour_utc`, 29 columns (the price, 8 other SMARD series, and 20 weather columns named `<variable>_<location>`), about 61,000 rows from 2020-01-01 00:00 Berlin time to the last hour any source covers.
+- **Rules:** the hourly price is the mean of four quarter-hours, and an incomplete hour stays empty (decision 013). Weather files must be in UTC. Radiation is relabelled one hour earlier to line up with SMARD's hour labels, verified against realized solar generation (correlation 0.957 at that shift, decision 020). A quarter-hourly series without `to_hourly: mean` is refused.
+- **Run:** `uv run python -m energy_forecast.cleaning.run`
 
-### Validation (*Phase 1*)
-- **Purpose:** fail loudly if the data breaks the rules, instead of training on bad data.
-- **Input:** `data/interim/`.
-- **Output:** a pass/fail result and a validation report.
-- **Notes:** schema checks such as expected columns, types, no duplicate timestamps, plausible value ranges and tolerated gaps.
+### Validation (`src/energy_forecast/validation/`)
+- **Purpose:** decide automatically whether the table can be trusted.
+- **Input:** `data/interim/hourly.parquet`.
+- **Output:** `reports/validation.json` (all findings) and an exit code (0 passed, 1 failed).
+- **Rules:** UTC timeline with every hour exactly once; empty stretches judged by position (middle of the table: error beyond 48 hours; start: beyond 3; end: beyond 168); values inside loose sanity ranges per column prefix; a warning for columns without a rule.
+- **Not covered:** the price pattern around 2025-10-01 (the hourly table no longer shows it), and the question which forecast version some SMARD filters deliver (decision 009).
+- **Run:** `uv run python -m energy_forecast.validation.run`
 
-### Features (*Phase 2*)
-- **Purpose:** turn the clean table into model inputs.
-- **Input:** validated data.
-- **Output:** model-ready data in `data/processed/`.
-- **Notes:** calendar features, lagged values, weather features and generation and load. Features must only use information available at the time of the forecast, to avoid leakage.
+### Exploration (`notebooks/01_eda.py`)
+A percent-format script (runs cell by cell in VS Code) with five plots and written findings: yearly price levels, negative prices, daily and seasonal patterns, links to wind, solar and load, the load forecast check, and the expensive week of December 2026. Solid findings go into `docs/`.
 
-### Training and tracking (*Phase 2-3*)
-- **Purpose:** train a baseline and better models, and record every experiment.
-- **Input:** `data/processed/`.
-- **Output:** saved models in `models/` and run records in MLflow.
-- **Notes:** the split is chronological, never random, because this is a time series.
+### Engineering layer
+Tests with pytest (86 at this point), linting and formatting with Ruff, pre-commit hooks, GitHub Actions CI on every push, and a branch-per-feature workflow with pull requests. Every decision is logged in `docs/decisions.md`.
 
-### Evaluation and reports (*Phase 3*)
-- **Purpose:** measure how good the model is, where it fails and why.
-- **Input:** model and test data.
-- **Output:** metrics, plots, SHAP feature importance, error analysis and a model card in `reports/`.
+## Planned components
 
-### RAG explainer (*Phase 4-5*)
-- **Purpose:** answer questions such as "Which features drive the predictions?" or "Where does the model perform worst?".
-- **Input:** documents in `reports/` and a user question.
-- **Output:** an answer with citations to the report passages used.
-- **Notes:** chunking, embeddings and a vector store index the reports. Retrieval selects relevant chunks and an LLM writes the answer from them only.
+- **Features (Phase 2):** calendar features (hour, weekday, month, holiday, in Berlin time), forecasts for the target day (load, wind, solar), residual load (load minus wind and solar), lagged prices. Only information known by midday on the day before may be used.
+- **Training and tracking (Phase 2 to 3):** a baseline (same hour yesterday or last week), then a gradient-boosted model, with a chronological train/validation/test split and every run logged in MLflow. Judged by MAE and RMSE, since prices can be zero or negative.
+- **Evaluation and reports (Phase 3):** metrics, error analysis (spikes, negative prices, the 2022 crisis), SHAP, a model card, all written to `reports/`.
+- **RAG explainer (Phase 4 to 5):** chunk and embed the reports, retrieve relevant passages, answer with citations, and measure answer quality on a test set of questions.
+- **API and Docker (Phase 5).**
 
-### Engineering layer (*all phases*)
-- Tests with pytest, linting and formatting with Ruff, pre-commit hooks and GitHub Actions CI.
-- Branch-per-feature workflow with pull requests.
-- Docker for reproducible runs (*Phase 5*).
+## Data facts and limitations
+
+- SMARD's day-ahead price is quarter-hourly from 2025-10-01 only. Before that, the quarter-hour series repeats each hourly price four times (decision 005). The model works at hourly resolution, which averages away patterns inside the hour.
+- Known permanent gaps in SMARD's own data: the price on 2026-11-21 and the load forecast on 2020-01-31. Some recent gaps close by themselves after a fresh download (decision 022).
+- Weather comes from reanalysis: it describes the weather that occurred, not the forecast available the day before, so weather features are slightly optimistic (decision 010). A planned experiment compares it with Open-Meteo's historical forecasts.
+- Filter 411 (load forecast) is unverified; it looks plausible (correlation 0.96 with realized load, mean error 3.7% of load). It is not known whether the wind and solar forecast filters deliver day-ahead or intraday versions (decision 009).
+- The table has no gas, coal or CO2 prices and no data from neighbouring countries, which professional forecasts use. The model will be weaker than commercial forecasts.
+- The cache decides by file modification time only: copying the data folder resets those times, and changed parameters are not noticed (decision 012).
 
 ## Data sources and attribution
 
 | Source | Used for | License / terms |
 |---|---|---|
-| SMARD (Bundesnetzagentur) | Day-ahead prices, generation, load | CC BY 4.0, attribution: "Bundesnetzagentur \| SMARD.de" |
-| Open-Meteo | Historical weather | CC BY 4.0, attribution required, free tier for non-commercial use |
-
-SMARD data is published as static JSON files, found through an index file per series, and needs no API key. Open-Meteo's archive API needs no key either. Terms and endpoints should be re-checked before relying on them.
+| SMARD (Bundesnetzagentur) | Day-ahead prices, generation, load and forecasts | CC BY 4.0, attribution: "Bundesnetzagentur \| SMARD.de" |
+| Open-Meteo | Historical weather (archive API) | CC BY 4.0, attribution required; free tier for non-commercial use |
 
 ## Open questions
 
-- When exactly did German day-ahead prices change from hourly to quarter-hourly in the data, and how should the pipeline handle the switch?
-- Which SMARD series (filter IDs) do we need beyond the price, and do they use the same regions?
-- Which weather locations represent wind and solar conditions in Germany best?
-- Which embedding model and vector store suit the RAG layer?
-- How do we measure whether the RAG answers are correct?
+- Which forecast version (day-ahead or intraday) do the SMARD filters 123, 125, 3791 and 411 deliver?
+- How much do the results change with real weather forecasts instead of reanalysis?
+- Which gaps in SMARD's data are permanent and which only late publication?
+- How should the model stage treat the rows without a price, and the few gaps in the features?
+- Which embedding model and vector store suit the RAG layer, and how do we measure whether its answers are correct?
