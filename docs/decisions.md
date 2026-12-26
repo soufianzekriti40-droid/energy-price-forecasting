@@ -70,3 +70,9 @@ On 2026-12-13 solar_forecast and wind_onshore_forecast had a 24-hour hole on 202
 
 ## 023: Exploration notebook as a percent-format script
 notebooks/01_eda.py uses `# %%` cell markers instead of an .ipynb file, so that Git shows readable changes and pull requests can be reviewed. VS Code runs it cell by cell; it can be converted to .ipynb later if needed. Findings are written into the notes cell at the end and, when they are solid, into docs/.
+
+## 024: The forecasting task and the split
+The model predicts the hourly prices of a day at midday on the day before. Allowed inputs: calendar features in Berlin time, forecasts for the target hour (load, wind, solar, residual load), and prices at least 24 hours earlier (same hour yesterday, same hour last week). The feature builder refuses lags shorter than 24 hours; realized values and the target itself are never features. Split by time: training until 2024-12-31, validation 2025, test 2026 (Berlin midnights); the test period stays unseen until the final comparison (report_test: false). Every method is judged on the same hours (price and all lags present). Metrics: MAE and RMSE, not MAPE, because prices can be zero or negative. Caveats: the forecasts of the target day may be intraday versions (decision 009); lags work by UTC time, so on the two daylight saving days 'same hour yesterday' is off by one local hour.
+
+## 025: One config file per stage
+Settings of the modelling stage live in configs/modeling.yaml, so that config.yaml does not keep growing and a mistake in one file cannot break the other stages. Paths and the time zone still come from config.yaml.
