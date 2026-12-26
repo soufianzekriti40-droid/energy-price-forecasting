@@ -1,0 +1,7 @@
+# Settings of the modelling stage (Phase 2).
+target: price_day_ahead
+lags_hours: [24, 168]   # price lags; at least 24, so only prices known on the day before are used
+split:                  # Berlin midnight, upper bound excluded
+  train_end: "2025-01-01"
+  valid_end: "2026-01-01"
+report_test: false      # keep the test period unseen until the final comparison
