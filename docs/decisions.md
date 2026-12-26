@@ -67,3 +67,6 @@ Test on 2026-12-25: correlation between the mean radiation of the five locations
 
 ## 022: Some gaps close by themselves, and the settle rule is what lets them
 On 2026-12-13 solar_forecast and wind_onshore_forecast had a 24-hour hole on 2026-12-11 (decision 018). In the validation run of 2026-12-25 it is gone, after the weeks that had not settled at their first download were fetched again. So a gap in recent data may only be late publication; the gaps that remain after the settle period (price on 2026-11-21, load_forecast on 2020-01-31) are the ones to treat as permanent. Also seen on 2026-12-25: realized solar is about 12 hours behind the other realized series, and the load forecast reaches one day further ahead than the wind and solar forecasts (relevant to the open question in decision 009). The validation report passed with 0 errors; all findings are 'info'.
+
+## 023: Exploration notebook as a percent-format script
+notebooks/01_eda.py uses `# %%` cell markers instead of an .ipynb file, so that Git shows readable changes and pull requests can be reviewed. VS Code runs it cell by cell; it can be converted to .ipynb later if needed. Findings are written into the notes cell at the end and, when they are solid, into docs/.
