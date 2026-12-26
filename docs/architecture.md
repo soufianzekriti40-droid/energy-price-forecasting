@@ -1,6 +1,6 @@
 # Architecture
 
-> Status: Phase 1 (data pipeline) is complete. Phases 2 to 6 (features, models, evaluation, RAG explainer, API and Docker) are planned and not built yet. Last update: 2026-12-26.
+> Status: Phase 1 (data pipeline) and Phase 2 (features, baselines, first model) are complete. Phases 3 to 6 (model improvement, evaluation, RAG explainer, API and Docker) are planned and not built yet. Last update: 2026-12-26.
 
 ## Goal
 
@@ -18,17 +18,23 @@ SMARD ------------+   data/raw/smard/<series>/<resolution>/<week>.json
 Open-Meteo -------+   data/raw/open_meteo/<location>/<year>.json
 ```
 
-Planned (Phases 2 to 5):
+Built in Phase 2:
 
 ```
-hourly.parquet -> features -> training (tracked in MLflow) -> evaluation + SHAP -> reports/ (metrics, model card, findings)
+hourly.parquet -> features -> baselines + gradient boosting -> reports/model_comparison.csv
+```
+
+Planned (Phases 3 to 5):
+
+```
+training (tracked in MLflow) -> evaluation + SHAP -> reports/ (metrics, model card, findings)
                                                                                       |
                               user question -> retrieve -> LLM answer with citations <-+  (RAG over reports/)
 ```
 
 ## Design principles
 
-1. **Config drives code.** Dates, series, locations, variables, limits and validation rules live in `configs/config.yaml`.
+1. **Config drives code.** Dates, series, locations, variables, limits and validation rules live in `configs/config.yaml`; features, split and model settings in `configs/modeling.yaml` (decision 025).
 2. **Every stage reads one folder and writes another.** Each stage can be run, tested and debugged alone.
 3. **Raw data is never edited.** Everything after ingestion can be rebuilt from `data/raw/`.
 4. **Data and models are not versioned in Git.** The repo holds code, configs and documents; the pipeline regenerates the rest.
@@ -37,7 +43,7 @@ hourly.parquet -> features -> training (tracked in MLflow) -> evaluation + SHAP 
 7. **Fail loudly.** Inputs in the wrong time zone, a quarter-hourly series without an averaging rule, or a validation error stop the pipeline instead of passing quietly.
 8. **Forecasts are features, realized values are not.** The price of day D is set around midday on D-1, so only information available then may feed the model (decision 007).
 
-## Components built (Phase 1)
+## Components built (Phases 1 and 2)
 
 ### Ingestion (`src/energy_forecast/ingestion/`)
 - **Purpose:** download raw data and store it untouched.
@@ -64,16 +70,28 @@ hourly.parquet -> features -> training (tracked in MLflow) -> evaluation + SHAP 
 - **Not covered:** the price pattern around 2025-10-01 (the hourly table no longer shows it), and the question which forecast version some SMARD filters deliver (decision 009).
 - **Run:** `uv run python -m energy_forecast.validation.run`
 
+### Features (`src/energy_forecast/features/`)
+- **Purpose:** turn the hourly table into model inputs, using only what is known at midday on the day before.
+- **Input:** the hourly table.
+- **Output:** one row per hour: calendar in Berlin time (with holidays), forecasts of load, wind and solar, residual load (load minus wind and solar), the price 24 and 168 hours earlier, and optionally weather. Kept in memory, not saved.
+- **Rule:** price lags shorter than 24 hours are refused (decision 024).
+
+### Models (`src/energy_forecast/models/`)
+- **Purpose:** compare forecasting methods fairly.
+- **Input:** the features and the split by time: training 2023-2024, validation 2025, test 2026 (unseen until the final comparison).
+- **Output:** `reports/model_comparison.csv` with MAE and RMSE per method, all judged on the same hours.
+- **Methods:** two baselines (same hour yesterday, same hour last week) and gradient boosting with and without weather (decision 026).
+- **Run:** `uv run python -m energy_forecast.models.train`
+
 ### Exploration (`notebooks/01_eda.py`)
 A percent-format script (runs cell by cell in VS Code) with five plots and written findings: yearly price levels, negative prices, daily and seasonal patterns, links to wind, solar and load, the load forecast check, and the expensive week of December 2026. Solid findings go into `docs/`.
 
 ### Engineering layer
-Tests with pytest (86 at this point), linting and formatting with Ruff, pre-commit hooks, GitHub Actions CI on every push, and a branch-per-feature workflow with pull requests. Every decision is logged in `docs/decisions.md`.
+Tests with pytest (104 at this point), linting and formatting with Ruff, pre-commit hooks, GitHub Actions CI on every push, and a branch-per-feature workflow with pull requests. Every decision is logged in `docs/decisions.md`.
 
 ## Planned components
 
-- **Features (Phase 2):** calendar features (hour, weekday, month, holiday, in Berlin time), forecasts for the target day (load, wind, solar), residual load (load minus wind and solar), lagged prices. Only information known by midday on the day before may be used.
-- **Training and tracking (Phase 2 to 3):** a baseline (same hour yesterday or last week), then a gradient-boosted model, with a chronological train/validation/test split and every run logged in MLflow. Judged by MAE and RMSE, since prices can be zero or negative.
+- **Experiment tracking (Phase 3):** every training run logged in MLflow, and the trained model saved.
 - **Evaluation and reports (Phase 3):** metrics, error analysis (spikes, negative prices, the 2022 crisis), SHAP, a model card, all written to `reports/`.
 - **RAG explainer (Phase 4 to 5):** chunk and embed the reports, retrieve relevant passages, answer with citations, and measure answer quality on a test set of questions.
 - **API and Docker (Phase 5).**

@@ -2,6 +2,13 @@
 target: price_day_ahead
 lags_hours: [24, 168]   # price lags; at least 24, so only prices known on the day before are used
 split:                  # Berlin midnight, upper bound excluded
+  train_start: "2023-01-01"   # leaves out the crisis years, see docs/decisions.md, 026
   train_end: "2025-01-01"
   valid_end: "2026-01-01"
 report_test: false      # keep the test period unseen until the final comparison
+gradient_boosting:      # passed on to scikit-learn's HistGradientBoostingRegressor
+  loss: absolute_error  # the model minimises the measure it is judged on (MAE)
+  learning_rate: 0.05
+  max_iter: 500
+  early_stopping: false # scikit-learn would hold out random hours, which breaks the time order
+  random_state: 42

@@ -76,3 +76,6 @@ The model predicts the hourly prices of a day at midday on the day before. Allow
 
 ## 025: One config file per stage
 Settings of the modelling stage live in configs/modeling.yaml, so that config.yaml does not keep growing and a mistake in one file cannot break the other stages. Paths and the time zone still come from config.yaml.
+
+## 026: First model: gradient boosting, trained on 2023-2024
+The first model is scikit-learn's HistGradientBoostingRegressor: it handles tables with mixed features and empty values, trains in seconds and needs no extra system library. Compared on the validation year 2025 (MAE in EUR/MWh, without weather): squared error 17.27 when trained from 2020 and 14.37 from 2023; absolute error 15.79 from 2020 and 13.57 from 2023. Chosen: absolute error, training from 2023. A likely reason is that the price level of the crisis years 2021-2022 does not fit later years; this has not been tested separately. The baseline (same hour yesterday) is at 25.97. Adding the weather columns gives 13.24, a small gain that is optimistic because it uses the weather that occurred, not a weather forecast; the version without weather is therefore the main model. Because these choices were made on 2025, the 2025 error is slightly optimistic too; the honest number comes from the test year 2026.

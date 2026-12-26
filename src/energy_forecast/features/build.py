@@ -25,10 +25,10 @@ def calendar_features(index: pd.DatetimeIndex, tz: str) -> pd.DataFrame:
     return pd.DataFrame(
         {
             "hour": local.hour,
-            "weekday": local.dayofweek,
+            "weekday": local.day_of_week,
             "month": local.month,
-            "day_of_year": local.dayofyear,
-            "is_weekend": (local.dayofweek >= 5).astype(int),
+            "day_of_year": local.day_of_year,
+            "is_weekend": (local.day_of_week >= 5).astype(int),
             "is_holiday": [int(day in german_holidays) for day in local.date],
         },
         index=index,
