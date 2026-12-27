@@ -5,7 +5,7 @@ split:                  # Berlin midnight, upper bound excluded
   train_start: "2023-01-01"   # leaves out the crisis years, see docs/decisions.md, 026
   train_end: "2025-01-01"      # the main model is retrained every month after that, decision 029
   valid_end: "2026-01-01"
-report_test: false      # keep the test period unseen until the final comparison
+report_test: true       # unlocked for the final test, rules in docs/decisions.md, 033
 gradient_boosting:      # passed on to scikit-learn's HistGradientBoostingRegressor
   loss: absolute_error  # the model minimises the measure it is judged on (MAE)
   learning_rate: 0.05
@@ -15,7 +15,6 @@ gradient_boosting:      # passed on to scikit-learn's HistGradientBoostingRegres
 error_analysis:
   method: gradient boosting
   baseline: same hour yesterday
-  period: valid
   price_bands: [0, 50, 100, 150, 250]   # EUR/MWh, lower edge included
   worst_days: 10
 explanation:            # SHAP, always for the model without weather

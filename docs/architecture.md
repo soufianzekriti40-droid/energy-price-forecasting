@@ -1,6 +1,6 @@
 # Architecture
 
-> Status: Phases 1 and 2 (data pipeline, features, first model) are complete. Phase 3 (error analysis, explanations, model improvement, logbook) is built except for the final test on 2026. Phases 4 to 6 (RAG explainer, API, Docker, write-up) are not built yet. Last update: 2026-12-27.
+> Status: Phases 1 to 3 (data pipeline, model, error analysis, explanations, logbook, final test) are complete. Phases 4 to 6 (RAG explainer, API, Docker, write-up) are not built yet. Last update: 2026-12-27.
 
 ## Goal
 
@@ -26,8 +26,8 @@ hourly.parquet -> features -> baselines + gradient boosting -> reports/model_com
                                    +-> mlruns/ (logbook: settings, errors, code and data version)
                                    |
                                    +-> saved predictions, models and features
-                                         -> error analysis -> reports/error_analysis.md
-                                         -> SHAP           -> reports/explanations.md
+                                         -> error analysis -> reports/error_analysis_<period>.md
+                                         -> SHAP           -> reports/explanations_<period>.md
 ```
 
 Planned (Phases 4 and 5):
@@ -83,7 +83,7 @@ user question -> retrieve from the index -> LLM answer with citations
 
 ### Models (`src/energy_forecast/models/`)
 - **Purpose:** compare forecasting methods fairly.
-- **Input:** the features and the split by time: training from 2023, validation 2025, test 2026 (unseen until the final comparison).
+- **Input:** the features and the split by time: training from 2023, validation 2025, test 2026 (used once, decisions 033 and 034).
 - **Monthly retraining:** each month is predicted by a model trained on everything from 2023 up to the end of the month before.
 - **Output:** `data/processed/predictions.parquet` (one row per judged hour: period, actual price, one column per method) and `reports/model_comparison.csv` with MAE and RMSE per method, all judged on the same hours. For the main model (without weather) also `models/gradient_boosting.joblib` (one entry per month) and its inputs, `data/processed/features.parquet`.
 - **Methods:** two baselines (same hour yesterday, same hour last week) and gradient boosting. The main model averages two gradient boosting models: one predicts the price, the other the change against the same hour yesterday (decision 031). Both parts, and a version with weather, are reported for comparison.
@@ -93,8 +93,9 @@ user question -> retrieve from the index -> LLM answer with citations
 ### Evaluation (`src/energy_forecast/evaluation/`)
 - **Purpose:** show in which situations the model is wrong, and which inputs drive its predictions.
 - **Input:** the files saved by the training step. The model is not trained again.
-- **Error analysis:** `reports/error_analysis.md` (error by price band, hour, month, day type, and the worst days) and `reports/error_analysis.png`. Run: `uv run python -m energy_forecast.evaluation.run`
-- **Explanations (SHAP):** `data/processed/shap_values.parquet` (the base value and one contribution per feature for every hour), `reports/explanations.md` (feature importance and the worst days) and `reports/shap_importance.png`. Run: `uv run python -m energy_forecast.evaluation.explain`
+- **Periods:** one set of reports for the validation year (`valid`) and one for the test year (`test`).
+- **Error analysis:** `reports/error_analysis_<period>.md` (error by price band, hour, month, day type, and the worst days) and `reports/error_analysis_<period>.png`. Run: `uv run python -m energy_forecast.evaluation.run`
+- **Explanations (SHAP):** `data/processed/shap_values.parquet` (the base value and one contribution per feature for every hour), `reports/explanations_<period>.md` (feature importance and the worst days) and `reports/shap_importance_<period>.png`. Run: `uv run python -m energy_forecast.evaluation.explain`
 - **Limit:** SHAP explains the model, not the market (decision 028).
 
 ### Exploration (`notebooks/01_eda.py`)
@@ -105,7 +106,6 @@ Tests with pytest (129 at this point), linting and formatting with Ruff, pre-com
 
 ## Planned components
 
-- **Final test (Phase 3):** one comparison on 2026, and a model card.
 - **RAG explainer (Phase 4 to 5):** chunk and embed the reports, retrieve relevant passages, answer with citations, and measure answer quality on a test set of questions.
 - **API and Docker (Phase 5).**
 
