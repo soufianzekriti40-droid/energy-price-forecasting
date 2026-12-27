@@ -18,3 +18,5 @@ error_analysis:
   period: valid
   price_bands: [0, 50, 100, 150, 250]   # EUR/MWh, lower edge included
   worst_days: 10
+explanation:            # SHAP, always for the model without weather
+  days: 3               # how many of the worst days are explained in the report

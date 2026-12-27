@@ -48,6 +48,7 @@ uv run python -m energy_forecast.cleaning.run      # build data/interim/hourly.p
 uv run python -m energy_forecast.validation.run    # check the table, write reports/validation.json
 uv run python -m energy_forecast.models.train      # train and compare, write reports/model_comparison.csv
 uv run python -m energy_forecast.evaluation.run    # where the model is wrong, write reports/error_analysis.md
+uv run python -m energy_forecast.evaluation.explain # why it predicts what it predicts (SHAP), write reports/explanations.md
 uv run pytest
 uv run ruff check .
 ```
