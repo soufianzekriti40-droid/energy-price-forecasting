@@ -5,6 +5,7 @@ paths:
   processed: data/processed
   reports: reports
   models: models
+  tracking: mlruns          # MLflow logbook of all training runs
 
 data:
   start_date: "2020-01-01"

@@ -18,18 +18,23 @@ SMARD ------------+   data/raw/smard/<series>/<resolution>/<week>.json
 Open-Meteo -------+   data/raw/open_meteo/<location>/<year>.json
 ```
 
-Built in Phase 2:
+Built in Phases 2 and 3:
 
 ```
 hourly.parquet -> features -> baselines + gradient boosting -> reports/model_comparison.csv
+                                   |
+                                   +-> mlruns/ (logbook: settings, errors, code and data version)
+                                   |
+                                   +-> saved predictions, models and features
+                                         -> error analysis -> reports/error_analysis.md
+                                         -> SHAP           -> reports/explanations.md
 ```
 
-Planned (Phases 3 to 5):
+Planned (Phases 4 and 5):
 
 ```
-training (tracked in MLflow) -> evaluation + SHAP -> reports/ (metrics, model card, findings)
-                                                                                      |
-                              user question -> retrieve -> LLM answer with citations <-+  (RAG over reports/)
+reports/ -> chunk and embed -> search index
+user question -> retrieve from the index -> LLM answer with citations
 ```
 
 ## Design principles
@@ -82,6 +87,7 @@ training (tracked in MLflow) -> evaluation + SHAP -> reports/ (metrics, model ca
 - **Monthly retraining:** each month is predicted by a model trained on everything from 2023 up to the end of the month before.
 - **Output:** `data/processed/predictions.parquet` (one row per judged hour: period, actual price, one column per method) and `reports/model_comparison.csv` with MAE and RMSE per method, all judged on the same hours. For the main model (without weather) also `models/gradient_boosting.joblib` (one model per month) and its inputs, `data/processed/features.parquet`.
 - **Methods:** two baselines (same hour yesterday, same hour last week) and gradient boosting trained once, retrained monthly (the main model), and retrained monthly with weather (decisions 026 and 029).
+- **Logbook:** every training run adds one entry to an MLflow logbook in `mlruns/`: settings, errors of all methods, the Git commit and a fingerprint of the data (decision 030). `--note "..."` gives the run a name.
 - **Run:** `uv run python -m energy_forecast.models.train`
 
 ### Evaluation (`src/energy_forecast/evaluation/`)
@@ -95,11 +101,10 @@ training (tracked in MLflow) -> evaluation + SHAP -> reports/ (metrics, model ca
 A percent-format script (runs cell by cell in VS Code) with five plots and written findings: yearly price levels, negative prices, daily and seasonal patterns, links to wind, solar and load, the load forecast check, and the expensive week of December 2026. Solid findings go into `docs/`.
 
 ### Engineering layer
-Tests with pytest (121 at this point), linting and formatting with Ruff, pre-commit hooks, GitHub Actions CI on every push, and a branch-per-feature workflow with pull requests. Every decision is logged in `docs/decisions.md`.
+Tests with pytest (126 at this point), linting and formatting with Ruff, pre-commit hooks, GitHub Actions CI on every push, and a branch-per-feature workflow with pull requests. Every decision is logged in `docs/decisions.md`.
 
 ## Planned components
 
-- **Experiment tracking (Phase 3):** every training run logged in MLflow, and the trained model saved.
 - **Evaluation and reports (Phase 3):** metrics, error analysis (spikes, negative prices, the 2022 crisis), SHAP, a model card, all written to `reports/`.
 - **RAG explainer (Phase 4 to 5):** chunk and embed the reports, retrieve relevant passages, answer with citations, and measure answer quality on a test set of questions.
 - **API and Docker (Phase 5).**
