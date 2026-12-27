@@ -1,5 +1,6 @@
 """Train the models and compare them with the baselines on the validation period."""
 
+import argparse
 import logging
 
 import joblib
@@ -9,6 +10,7 @@ from energy_forecast.features.build import build_features
 from energy_forecast.models.boosting import fit_model, predict
 from energy_forecast.models.metrics import score
 from energy_forecast.models.split import split_masks
+from energy_forecast.models.tracking import code_version, log_run
 from energy_forecast.models.walk_forward import predict_monthly
 from energy_forecast.utils.config import PROJECT_ROOT, load_config
 from energy_forecast.utils.files import save_parquet_atomic
@@ -83,9 +85,15 @@ def compare_methods(predictions: pd.DataFrame) -> pd.DataFrame:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--note", help="short name of this run in the logbook")
+    note = parser.parse_args().note
+
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     config = load_config()
-    modeling = load_config(PROJECT_ROOT / "configs" / "modeling.yaml")
+    modeling_file = PROJECT_ROOT / "configs" / "modeling.yaml"
+    modeling = load_config(modeling_file)
+    code = code_version(PROJECT_ROOT)  # read before training: files may change meanwhile
     paths = config["paths"]
 
     table = pd.read_parquet(PROJECT_ROOT / paths["interim"] / "hourly.parquet")
@@ -102,6 +110,10 @@ def main() -> None:
     report.parent.mkdir(parents=True, exist_ok=True)
     results.to_csv(report, index=False)
     print(results.to_string(index=False))
+
+    folder = PROJECT_ROOT / paths["tracking"]
+    log_run(folder, results, modeling, table, code, note, files=(report, modeling_file))
+    logger.info("Added this run to the logbook in %s", folder)
 
 
 if __name__ == "__main__":
