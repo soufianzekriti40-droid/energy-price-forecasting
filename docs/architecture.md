@@ -79,21 +79,22 @@ training (tracked in MLflow) -> evaluation + SHAP -> reports/ (metrics, model ca
 ### Models (`src/energy_forecast/models/`)
 - **Purpose:** compare forecasting methods fairly.
 - **Input:** the features and the split by time: training 2023-2024, validation 2025, test 2026 (unseen until the final comparison).
-- **Output:** `data/processed/predictions.parquet` (one row per judged hour: period, actual price, one column per method) and `reports/model_comparison.csv` with MAE and RMSE per method, all judged on the same hours.
+- **Output:** `data/processed/predictions.parquet` (one row per judged hour: period, actual price, one column per method) and `reports/model_comparison.csv` with MAE and RMSE per method, all judged on the same hours. For the main model (without weather) also `models/gradient_boosting.joblib` and its inputs, `data/processed/features.parquet`.
 - **Methods:** two baselines (same hour yesterday, same hour last week) and gradient boosting with and without weather (decision 026).
 - **Run:** `uv run python -m energy_forecast.models.train`
 
 ### Evaluation (`src/energy_forecast/evaluation/`)
-- **Purpose:** show in which situations the model is wrong.
-- **Input:** `data/processed/predictions.parquet`. The model is not trained again.
-- **Output:** `reports/error_analysis.md` (error by price band, hour, month, day type, and the worst days) and `reports/error_analysis.png`.
-- **Run:** `uv run python -m energy_forecast.evaluation.run` (after the training step)
+- **Purpose:** show in which situations the model is wrong, and which inputs drive its predictions.
+- **Input:** the files saved by the training step. The model is not trained again.
+- **Error analysis:** `reports/error_analysis.md` (error by price band, hour, month, day type, and the worst days) and `reports/error_analysis.png`. Run: `uv run python -m energy_forecast.evaluation.run`
+- **Explanations (SHAP):** `data/processed/shap_values.parquet` (one contribution per feature and hour), `reports/explanations.md` (feature importance and the worst days) and `reports/shap_importance.png`. Run: `uv run python -m energy_forecast.evaluation.explain`
+- **Limit:** SHAP explains the model, not the market (decision 028).
 
 ### Exploration (`notebooks/01_eda.py`)
 A percent-format script (runs cell by cell in VS Code) with five plots and written findings: yearly price levels, negative prices, daily and seasonal patterns, links to wind, solar and load, the load forecast check, and the expensive week of December 2026. Solid findings go into `docs/`.
 
 ### Engineering layer
-Tests with pytest (109 at this point), linting and formatting with Ruff, pre-commit hooks, GitHub Actions CI on every push, and a branch-per-feature workflow with pull requests. Every decision is logged in `docs/decisions.md`.
+Tests with pytest (113 at this point), linting and formatting with Ruff, pre-commit hooks, GitHub Actions CI on every push, and a branch-per-feature workflow with pull requests. Every decision is logged in `docs/decisions.md`.
 
 ## Planned components
 

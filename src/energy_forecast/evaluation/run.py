@@ -7,6 +7,7 @@ import matplotlib
 import pandas as pd
 
 from energy_forecast.evaluation.errors import add_context, errors_by, worst_days
+from energy_forecast.evaluation.tables import to_markdown
 from energy_forecast.models.metrics import mae
 from energy_forecast.utils.config import PROJECT_ROOT, load_config
 
@@ -22,17 +23,6 @@ GROUPS = {
     "month": "By month",
     "day_type": "By day type",
 }
-
-
-def to_markdown(table: pd.DataFrame) -> str:
-    """Format a table for the report, without needing an extra library."""
-    table = table.reset_index()
-    if "share_of_error" in table:
-        table["share_of_error"] = (table["share_of_error"] * 100).round(1).astype(str) + " %"
-    table = table.round(1)
-    lines = [list(table.columns), ["---"] * len(table.columns)]
-    lines += table.astype(str).to_numpy().tolist()
-    return "\n".join("| " + " | ".join(cells) + " |" for cells in lines)
 
 
 def plot_errors(model: pd.DataFrame, baseline: pd.DataFrame, path: Path) -> None:
