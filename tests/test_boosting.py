@@ -9,7 +9,7 @@ TZ = "Europe/Berlin"
 PARAMS = {"max_iter": 20, "early_stopping": False, "random_state": 0}
 MODELING = {
     "target": "price_day_ahead",
-    "lags_hours": [24, 168],
+    "lags_days": [1, 7],
     "split": {"train_start": "2024-01-15", "train_end": "2024-03-01", "valid_end": "2024-04-01"},
     "report_test": False,
     "gradient_boosting": PARAMS,
@@ -53,11 +53,11 @@ def test_empty_training_period_is_rejected():
 
 def test_model_beats_the_baselines_when_the_price_follows_the_load():
     results = compare_methods(make_predictions(make_table(), MODELING, TZ)[0]).set_index("method")
-    assert results.loc["gradient boosting", "mae"] < results.loc["price 24 hours earlier", "mae"]
+    assert results.loc["gradient boosting", "mae"] < results.loc["same hour yesterday", "mae"]
 
 
 def test_all_methods_are_judged_on_the_same_hours_and_the_test_period_stays_hidden():
     results = compare_methods(make_predictions(make_table(), MODELING, TZ)[0])
-    assert len(results) == 4
+    assert len(results) == 5
     assert results["hours"].nunique() == 1
     assert set(results["period"]) == {"valid"}

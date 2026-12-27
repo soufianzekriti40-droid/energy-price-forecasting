@@ -7,6 +7,8 @@ the model reacted to, which is not necessarily what caused the price.
 import pandas as pd
 import shap
 
+from energy_forecast.models.walk_forward import month_labels
+
 
 def explain(model, features: pd.DataFrame) -> tuple[float, pd.DataFrame]:
     """Return the base value and one contribution per feature and hour (EUR/MWh).
@@ -17,6 +19,21 @@ def explain(model, features: pd.DataFrame) -> tuple[float, pd.DataFrame]:
     values = explainer.shap_values(features)
     base = float(pd.Series(explainer.expected_value).iloc[0])
     return base, pd.DataFrame(values, index=features.index, columns=features.columns)
+
+
+def explain_monthly(models: dict, features: pd.DataFrame, tz: str):
+    """Explain every hour with the model of its own month.
+
+    Returns the base value of each hour (it differs between the models) and the
+    contributions.
+    """
+    months = month_labels(features.index, tz)
+    bases, parts = [], []
+    for month in months.unique():
+        base, part = explain(models[month], features[months == month])
+        bases.append(pd.Series(base, index=part.index))
+        parts.append(part)
+    return pd.concat(bases), pd.concat(parts)
 
 
 def importance(contributions: pd.DataFrame) -> pd.Series:

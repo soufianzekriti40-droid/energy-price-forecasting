@@ -1,9 +1,9 @@
-# Settings of the modelling stage (Phase 2).
+# Settings of the modelling stage.
 target: price_day_ahead
-lags_hours: [24, 168]   # price lags; at least 24, so only prices known on the day before are used
+lags_days: [1, 7]       # price at the same local hour, this many days earlier; at least 1
 split:                  # Berlin midnight, upper bound excluded
   train_start: "2023-01-01"   # leaves out the crisis years, see docs/decisions.md, 026
-  train_end: "2025-01-01"
+  train_end: "2025-01-01"      # the main model is retrained every month after that, decision 029
   valid_end: "2026-01-01"
 report_test: false      # keep the test period unseen until the final comparison
 gradient_boosting:      # passed on to scikit-learn's HistGradientBoostingRegressor
@@ -14,7 +14,7 @@ gradient_boosting:      # passed on to scikit-learn's HistGradientBoostingRegres
   random_state: 42
 error_analysis:
   method: gradient boosting
-  baseline: price 24 hours earlier
+  baseline: same hour yesterday
   period: valid
   price_bands: [0, 50, 100, 150, 250]   # EUR/MWh, lower edge included
   worst_days: 10

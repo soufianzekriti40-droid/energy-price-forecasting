@@ -73,28 +73,29 @@ training (tracked in MLflow) -> evaluation + SHAP -> reports/ (metrics, model ca
 ### Features (`src/energy_forecast/features/`)
 - **Purpose:** turn the hourly table into model inputs, using only what is known at midday on the day before.
 - **Input:** the hourly table.
-- **Output:** one row per hour: calendar in Berlin time (with holidays), forecasts of load, wind and solar, residual load (load minus wind and solar), the price 24 and 168 hours earlier, and optionally weather. Kept in memory, not saved.
-- **Rule:** price lags shorter than 24 hours are refused (decision 024).
+- **Output:** one row per hour: calendar in Berlin time (with holidays), forecasts of load, wind and solar, residual load (load minus wind and solar) and its change against the day before, the price at the same local hour 1 and 7 days earlier, and optionally weather. Kept in memory, not saved.
+- **Rule:** price lags count in local days, not in hours, so they can never reach into the target day, not even on the 25-hour day in October. Lags below one day are refused (decision 029).
 
 ### Models (`src/energy_forecast/models/`)
 - **Purpose:** compare forecasting methods fairly.
-- **Input:** the features and the split by time: training 2023-2024, validation 2025, test 2026 (unseen until the final comparison).
-- **Output:** `data/processed/predictions.parquet` (one row per judged hour: period, actual price, one column per method) and `reports/model_comparison.csv` with MAE and RMSE per method, all judged on the same hours. For the main model (without weather) also `models/gradient_boosting.joblib` and its inputs, `data/processed/features.parquet`.
-- **Methods:** two baselines (same hour yesterday, same hour last week) and gradient boosting with and without weather (decision 026).
+- **Input:** the features and the split by time: training from 2023, validation 2025, test 2026 (unseen until the final comparison).
+- **Monthly retraining:** each month is predicted by a model trained on everything from 2023 up to the end of the month before.
+- **Output:** `data/processed/predictions.parquet` (one row per judged hour: period, actual price, one column per method) and `reports/model_comparison.csv` with MAE and RMSE per method, all judged on the same hours. For the main model (without weather) also `models/gradient_boosting.joblib` (one model per month) and its inputs, `data/processed/features.parquet`.
+- **Methods:** two baselines (same hour yesterday, same hour last week) and gradient boosting trained once, retrained monthly (the main model), and retrained monthly with weather (decisions 026 and 029).
 - **Run:** `uv run python -m energy_forecast.models.train`
 
 ### Evaluation (`src/energy_forecast/evaluation/`)
 - **Purpose:** show in which situations the model is wrong, and which inputs drive its predictions.
 - **Input:** the files saved by the training step. The model is not trained again.
 - **Error analysis:** `reports/error_analysis.md` (error by price band, hour, month, day type, and the worst days) and `reports/error_analysis.png`. Run: `uv run python -m energy_forecast.evaluation.run`
-- **Explanations (SHAP):** `data/processed/shap_values.parquet` (one contribution per feature and hour), `reports/explanations.md` (feature importance and the worst days) and `reports/shap_importance.png`. Run: `uv run python -m energy_forecast.evaluation.explain`
+- **Explanations (SHAP):** `data/processed/shap_values.parquet` (the base value and one contribution per feature for every hour), `reports/explanations.md` (feature importance and the worst days) and `reports/shap_importance.png`. Run: `uv run python -m energy_forecast.evaluation.explain`
 - **Limit:** SHAP explains the model, not the market (decision 028).
 
 ### Exploration (`notebooks/01_eda.py`)
 A percent-format script (runs cell by cell in VS Code) with five plots and written findings: yearly price levels, negative prices, daily and seasonal patterns, links to wind, solar and load, the load forecast check, and the expensive week of December 2026. Solid findings go into `docs/`.
 
 ### Engineering layer
-Tests with pytest (113 at this point), linting and formatting with Ruff, pre-commit hooks, GitHub Actions CI on every push, and a branch-per-feature workflow with pull requests. Every decision is logged in `docs/decisions.md`.
+Tests with pytest (121 at this point), linting and formatting with Ruff, pre-commit hooks, GitHub Actions CI on every push, and a branch-per-feature workflow with pull requests. Every decision is logged in `docs/decisions.md`.
 
 ## Planned components
 
