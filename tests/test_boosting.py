@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from energy_forecast.models.boosting import fit_model, predict
+from energy_forecast.models.boosting import fit_model, fit_price_model, predict
 from energy_forecast.models.train import compare_methods, make_predictions
 
 TZ = "Europe/Berlin"
@@ -44,6 +44,27 @@ def test_target_outside_the_training_rows_does_not_influence_the_model():
     pd.testing.assert_series_equal(first, second)
 
 
+def test_price_model_is_the_average_of_its_two_parts():
+    table = make_table()
+    features = table[["load_forecast"]].assign(price_lag_1d=50.0)
+    everything = pd.Series(True, index=table.index)
+    model = fit_price_model(features, table["price_day_ahead"], everything, PARAMS)
+    parts = model.predict_parts(features)
+    expected = (parts["level"] + parts["change"]) / 2
+    pd.testing.assert_series_equal(model.predict(features), expected, check_names=False)
+
+
+def test_the_change_model_follows_a_new_price_level():
+    index = pd.date_range("2024-01-01", periods=500, freq="1h", tz="UTC")
+    yesterday = pd.Series(np.random.default_rng(0).uniform(50, 100, 500), index=index)
+    features = pd.DataFrame({"price_lag_1d": yesterday})
+    everything = pd.Series(True, index=index)
+    model = fit_price_model(features, yesterday + 5, everything, PARAMS)
+    parts = model.predict_parts(features + 1000)  # far above everything seen in training
+    assert parts["change"].min() > 1000
+    assert parts["level"].max() < 200
+
+
 def test_empty_training_period_is_rejected():
     table = make_table()
     nothing = pd.Series(False, index=table.index)
@@ -58,6 +79,6 @@ def test_model_beats_the_baselines_when_the_price_follows_the_load():
 
 def test_all_methods_are_judged_on_the_same_hours_and_the_test_period_stays_hidden():
     results = compare_methods(make_predictions(make_table(), MODELING, TZ)[0])
-    assert len(results) == 5
+    assert len(results) == 6
     assert results["hours"].nunique() == 1
     assert set(results["period"]) == {"valid"}
