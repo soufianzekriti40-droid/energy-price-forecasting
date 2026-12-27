@@ -1,6 +1,6 @@
 # Architecture
 
-> Status: Phase 1 (data pipeline) and Phase 2 (features, baselines, first model) are complete. Phases 3 to 6 (model improvement, evaluation, RAG explainer, API and Docker) are planned and not built yet. Last update: 2026-12-26.
+> Status: Phases 1 and 2 (data pipeline, features, first model) are complete. Phase 3 (error analysis, explanations, model improvement, logbook) is built except for the final test on 2026. Phases 4 to 6 (RAG explainer, API, Docker, write-up) are not built yet. Last update: 2026-12-27.
 
 ## Goal
 
@@ -46,9 +46,9 @@ user question -> retrieve from the index -> LLM answer with citations
 5. **UTC everywhere inside the pipeline.** Local time (Europe/Berlin) is only used for human-facing features such as hour of day. This avoids the 23 and 25 hour days of daylight saving.
 6. **Gaps stay visible.** Cleaning never fills missing values; validation reports them; the model stage decides what to do with them.
 7. **Fail loudly.** Inputs in the wrong time zone, a quarter-hourly series without an averaging rule, or a validation error stop the pipeline instead of passing quietly.
-8. **Forecasts are features, realized values are not.** The price of day D is set around midday on D-1, so only information available then may feed the model (decision 007).
+8. **Forecasts are features, realized values are not.** The price of day D is set around midday on D-1, so only information available then may feed the model (decision 007). One assumption is open: the official wind and solar forecasts may be published only after the auction (decision 032).
 
-## Components built (Phases 1 and 2)
+## Components built (Phases 1 to 3)
 
 ### Ingestion (`src/energy_forecast/ingestion/`)
 - **Purpose:** download raw data and store it untouched.
@@ -76,7 +76,7 @@ user question -> retrieve from the index -> LLM answer with citations
 - **Run:** `uv run python -m energy_forecast.validation.run`
 
 ### Features (`src/energy_forecast/features/`)
-- **Purpose:** turn the hourly table into model inputs, using only what is known at midday on the day before.
+- **Purpose:** turn the hourly table into model inputs, using only what is known at midday on the day before (for wind and solar forecasts this is an assumption, decision 032).
 - **Input:** the hourly table.
 - **Output:** one row per hour: calendar in Berlin time (with holidays), forecasts of load, wind and solar, residual load (load minus wind and solar) and its change against the day before, the price at the same local hour 1 and 7 days earlier, and optionally weather. Kept in memory, not saved.
 - **Rule:** price lags count in local days, not in hours, so they can never reach into the target day, not even on the 25-hour day in October. Lags below one day are refused (decision 029).
@@ -85,8 +85,8 @@ user question -> retrieve from the index -> LLM answer with citations
 - **Purpose:** compare forecasting methods fairly.
 - **Input:** the features and the split by time: training from 2023, validation 2025, test 2026 (unseen until the final comparison).
 - **Monthly retraining:** each month is predicted by a model trained on everything from 2023 up to the end of the month before.
-- **Output:** `data/processed/predictions.parquet` (one row per judged hour: period, actual price, one column per method) and `reports/model_comparison.csv` with MAE and RMSE per method, all judged on the same hours. For the main model (without weather) also `models/gradient_boosting.joblib` (one model per month) and its inputs, `data/processed/features.parquet`.
-- **Methods:** two baselines (same hour yesterday, same hour last week) and gradient boosting trained once, retrained monthly (the main model), and retrained monthly with weather (decisions 026 and 029).
+- **Output:** `data/processed/predictions.parquet` (one row per judged hour: period, actual price, one column per method) and `reports/model_comparison.csv` with MAE and RMSE per method, all judged on the same hours. For the main model (without weather) also `models/gradient_boosting.joblib` (one entry per month) and its inputs, `data/processed/features.parquet`.
+- **Methods:** two baselines (same hour yesterday, same hour last week) and gradient boosting. The main model averages two gradient boosting models: one predicts the price, the other the change against the same hour yesterday (decision 031). Both parts, and a version with weather, are reported for comparison.
 - **Logbook:** every training run adds one entry to an MLflow logbook in `mlruns/`: settings, errors of all methods, the Git commit and a fingerprint of the data (decision 030). `--note "..."` gives the run a name.
 - **Run:** `uv run python -m energy_forecast.models.train`
 
@@ -101,11 +101,11 @@ user question -> retrieve from the index -> LLM answer with citations
 A percent-format script (runs cell by cell in VS Code) with five plots and written findings: yearly price levels, negative prices, daily and seasonal patterns, links to wind, solar and load, the load forecast check, and the expensive week of December 2026. Solid findings go into `docs/`.
 
 ### Engineering layer
-Tests with pytest (126 at this point), linting and formatting with Ruff, pre-commit hooks, GitHub Actions CI on every push, and a branch-per-feature workflow with pull requests. Every decision is logged in `docs/decisions.md`.
+Tests with pytest (129 at this point), linting and formatting with Ruff, pre-commit hooks, GitHub Actions CI on every push, and a branch-per-feature workflow with pull requests. Every decision is logged in `docs/decisions.md`.
 
 ## Planned components
 
-- **Evaluation and reports (Phase 3):** metrics, error analysis (spikes, negative prices, the 2022 crisis), SHAP, a model card, all written to `reports/`.
+- **Final test (Phase 3):** one comparison on 2026, and a model card.
 - **RAG explainer (Phase 4 to 5):** chunk and embed the reports, retrieve relevant passages, answer with citations, and measure answer quality on a test set of questions.
 - **API and Docker (Phase 5).**
 

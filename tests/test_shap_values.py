@@ -2,8 +2,14 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from energy_forecast.evaluation.shap_values import explain, explain_day, explain_monthly, importance
-from energy_forecast.models.boosting import fit_model, predict
+from energy_forecast.evaluation.shap_values import (
+    explain,
+    explain_day,
+    explain_monthly,
+    explain_price_model,
+    importance,
+)
+from energy_forecast.models.boosting import fit_model, fit_price_model, predict
 
 TZ = "Europe/Berlin"
 
@@ -45,14 +51,28 @@ def test_unknown_day_is_rejected(example):
 
 def test_every_hour_is_explained_by_the_model_of_its_month():
     index = pd.date_range("2025-01-01", "2025-02-28", freq="1h", tz="UTC")
-    features = pd.DataFrame({"a": np.arange(len(index), dtype="float64")}, index=index)
+    numbers = np.arange(len(index), dtype="float64")
+    features = pd.DataFrame({"a": numbers, "price_lag_1d": numbers[::-1]}, index=index)
     rows = pd.Series(True, index=index)
     models = {
-        "2025-01": fit_model(features, features["a"], rows, {"max_iter": 5}),
-        "2025-02": fit_model(features, features["a"] + 1000, rows, {"max_iter": 5}),
+        "2025-01": fit_price_model(features, features["a"], rows, {"max_iter": 5}),
+        "2025-02": fit_price_model(features, features["a"] + 1000, rows, {"max_iter": 5}),
     }
     base, contributions = explain_monthly(models, features, TZ)
     total = base + contributions.sum(axis=1)
     january = index.tz_convert(TZ).month == 1
-    np.testing.assert_allclose(total[january], predict(models["2025-01"], features[january]))
-    np.testing.assert_allclose(total[~january], predict(models["2025-02"], features[~january]))
+    np.testing.assert_allclose(total[january], models["2025-01"].predict(features[january]))
+    np.testing.assert_allclose(total[~january], models["2025-02"].predict(features[~january]))
+
+
+def test_the_explanation_of_the_averaged_model_adds_up():
+    index = pd.date_range("2025-01-01", periods=300, freq="1h", tz="UTC")
+    rng = np.random.default_rng(0)
+    features = pd.DataFrame(
+        {"a": rng.uniform(0, 50, 300), "price_lag_1d": rng.uniform(0, 100, 300)}, index=index
+    )
+    target = features["price_lag_1d"] + features["a"]
+    model = fit_price_model(features, target, pd.Series(True, index=index), {"max_iter": 20})
+    base, contributions = explain_price_model(model, features)
+    np.testing.assert_allclose(base + contributions.sum(axis=1), model.predict(features))
+    assert importance(contributions).index[0] == "price_lag_1d"

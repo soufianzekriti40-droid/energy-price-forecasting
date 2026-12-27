@@ -24,11 +24,12 @@ Mean error on the validation year 2025 (8,760 hours, EUR/MWh). The test year 202
 |---|---|---|
 | Same hour last week | 32.81 | 49.38 |
 | Same hour yesterday | 25.97 | 40.45 |
-| Gradient boosting, trained once | 12.19 | 20.49 |
-| **Gradient boosting, retrained every month** | **11.81** | **19.79** |
-| Gradient boosting + weather (optimistic, see limitations) | 11.75 | 19.85 |
+| Gradient boosting, predicts the price | 11.81 | 19.79 |
+| Gradient boosting, predicts the change since yesterday | 11.60 | 19.95 |
+| **Average of the two (main model)** | **11.40** | **19.26** |
+| Average of the two + weather (optimistic, see limitations) | 11.36 | 19.17 |
 
-The model settings were chosen on 2025, so these model errors are slightly optimistic.
+All models are retrained every month on the data available until then. Their settings were chosen on 2025, so these errors are slightly optimistic. They also rely on the official wind and solar forecasts being known when the forecast is made, see limitations.
 
 ## What exists today
 
@@ -68,6 +69,7 @@ uv run ruff check .
 
 ## Known limitations
 
+- The model uses the official day-ahead forecasts of wind and solar. These may be published as late as 18:00 on the day before, after the auction at noon. The results therefore assume that a forecast of similar quality is available in the morning; without one, the error would be higher.
 - Weather features come from reanalysis (the weather that occurred), not from forecasts, so results will be slightly optimistic.
 - The data has no gas, coal or CO2 prices and no neighbouring countries, so the model will be weaker than commercial forecasts.
 - Prices are modelled at hourly resolution, although the market moved to 15-minute prices on 2025-10-01.

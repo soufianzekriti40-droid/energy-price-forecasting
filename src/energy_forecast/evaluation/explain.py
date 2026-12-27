@@ -44,7 +44,7 @@ def build_report(
     """Readable explanation report; later also a source for the RAG explainer."""
     parts = [
         "# What drives the predictions (SHAP)",
-        "Every prediction is a base value (the model's average prediction on its training data) "
+        "Every prediction is a base value (roughly the average price in the training data) "
         "plus one contribution per feature. The model is retrained every month, so the base value "
         f"changes too: here between {base.min():.1f} and {base.max():.1f} EUR/MWh.",
         "The contributions describe the model, not the causes of the market price. Related "

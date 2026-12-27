@@ -7,7 +7,6 @@ import joblib
 import pandas as pd
 
 from energy_forecast.features.build import build_features
-from energy_forecast.models.boosting import fit_model, predict
 from energy_forecast.models.metrics import score
 from energy_forecast.models.split import split_masks
 from energy_forecast.models.tracking import code_version, log_run
@@ -24,8 +23,9 @@ def make_predictions(table: pd.DataFrame, modeling: dict, tz: str):
     """Return the predictions of all methods, the main models and their features.
 
     The predictions have one row per judged hour: period, actual price and one
-    column per method. The main method is retrained every month and does not use
-    weather; its models come as a dictionary with one model per month.
+    column per method. The main method, "gradient boosting", averages two models,
+    is retrained every month and does not use weather; its models come as a dictionary
+    with one entry per month.
 
     Training hours are left out, and test hours too unless report_test is true.
     """
@@ -49,15 +49,13 @@ def make_predictions(table: pd.DataFrame, modeling: dict, tz: str):
         BASELINE_NAMES.get(days, f"same hour {days} days earlier"): basic[f"price_lag_{days}d"]
         for days in lags
     }
-    once = fit_model(basic, target, usable & masks["train"], params)
-    methods["gradient boosting, trained once"] = predict(once, basic)
-    methods["gradient boosting"], models = predict_monthly(
-        basic, target, usable, judged, params, tz
-    )
+    both, models = predict_monthly(basic, target, usable, judged, params, tz)
+    methods["gradient boosting, price only"] = both["level"]
+    methods["gradient boosting, change only"] = both["change"]
+    methods["gradient boosting"] = both.mean(axis=1, skipna=False)
     logger.info("Repeating the monthly training with weather features")
-    methods["gradient boosting + weather"], _ = predict_monthly(
-        weather, target, usable, judged, params, tz
-    )
+    both, _ = predict_monthly(weather, target, usable, judged, params, tz)
+    methods["gradient boosting + weather"] = both.mean(axis=1, skipna=False)
 
     parts = []
     for period in periods:
