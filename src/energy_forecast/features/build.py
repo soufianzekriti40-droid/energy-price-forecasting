@@ -5,6 +5,7 @@ used (decision 007): calendar, forecasts for the target hour, and earlier prices
 """
 
 import holidays
+import numpy as np
 import pandas as pd
 
 FORECAST_COLUMNS = [
@@ -14,7 +15,6 @@ FORECAST_COLUMNS = [
     "wind_offshore_forecast",
 ]
 WEATHER_PREFIXES = ("temperature_2m_", "wind_speed_", "shortwave_radiation_")
-MIN_LAG_HOURS = 24
 
 
 def calendar_features(index: pd.DatetimeIndex, tz: str) -> pd.DataFrame:
@@ -35,21 +35,34 @@ def calendar_features(index: pd.DatetimeIndex, tz: str) -> pd.DataFrame:
     )
 
 
+def lag_by_days(values: pd.Series, days: int, tz: str) -> pd.Series:
+    """The value at the same local hour a number of days earlier.
+
+    Counting 24 hours back is wrong around the clock changes: on the 25-hour day in
+    October it reaches into the target day itself, whose price is not known yet.
+    Lags work by time, so a missing hour gives an empty value, never a wrong one.
+    """
+    if days < 1:
+        raise ValueError(
+            f"A lag of {days} days is not allowed: "
+            "the price of the target day is not known when the forecast is made"
+        )
+    local = values.index.tz_convert(tz).tz_localize(None) - pd.Timedelta(days=days)
+    # An hour that exists twice: take the first. An hour that was skipped: take the next.
+    source = local.tz_localize(
+        tz, ambiguous=np.ones(len(local), dtype=bool), nonexistent="shift_forward"
+    )
+    return pd.Series(values.reindex(source.tz_convert("UTC")).to_numpy(), index=values.index)
+
+
 def build_features(
     table: pd.DataFrame,
-    lags_hours: list[int],
+    lags_days: list[int],
     tz: str,
     with_weather: bool,
     target: str = "price_day_ahead",
 ) -> pd.DataFrame:
     """Return one row of features per hour of the table. The target is not included."""
-    too_short = [lag for lag in lags_hours if lag < MIN_LAG_HOURS]
-    if too_short:
-        raise ValueError(
-            f"Price lags {too_short} are shorter than {MIN_LAG_HOURS} hours: "
-            "the price of the target day is not known when the forecast is made"
-        )
-
     features = calendar_features(table.index, tz)
     for column in FORECAST_COLUMNS:
         features[column] = table[column]
@@ -59,12 +72,12 @@ def build_features(
         - table["wind_offshore_forecast"]
         - table["solar_forecast"]
     )
-
-    # Lags work by time, not by row position, so a missing hour cannot pull in a wrong value.
-    price = table[target]
-    for lag in lags_hours:
-        shifted = price.shift(periods=lag, freq="1h")
-        features[f"price_lag_{lag}h"] = shifted.reindex(table.index)
+    # How much tighter or looser the target day is than the day whose price we know.
+    features["residual_load_change"] = features["residual_load"] - lag_by_days(
+        features["residual_load"], 1, tz
+    )
+    for days in lags_days:
+        features[f"price_lag_{days}d"] = lag_by_days(table[target], days, tz)
 
     if with_weather:
         weather = [name for name in table.columns if name.startswith(WEATHER_PREFIXES)]

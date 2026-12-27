@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from energy_forecast.evaluation.shap_values import explain, explain_day, importance
+from energy_forecast.evaluation.shap_values import explain, explain_day, explain_monthly, importance
 from energy_forecast.models.boosting import fit_model, predict
 
 TZ = "Europe/Berlin"
@@ -41,3 +41,18 @@ def test_explain_day_uses_the_berlin_day():
 def test_unknown_day_is_rejected(example):
     with pytest.raises(ValueError):
         explain_day(example[3], example[1], "2030-01-01", TZ)
+
+
+def test_every_hour_is_explained_by_the_model_of_its_month():
+    index = pd.date_range("2025-01-01", "2025-02-28", freq="1h", tz="UTC")
+    features = pd.DataFrame({"a": np.arange(len(index), dtype="float64")}, index=index)
+    rows = pd.Series(True, index=index)
+    models = {
+        "2025-01": fit_model(features, features["a"], rows, {"max_iter": 5}),
+        "2025-02": fit_model(features, features["a"] + 1000, rows, {"max_iter": 5}),
+    }
+    base, contributions = explain_monthly(models, features, TZ)
+    total = base + contributions.sum(axis=1)
+    january = index.tz_convert(TZ).month == 1
+    np.testing.assert_allclose(total[january], predict(models["2025-01"], features[january]))
+    np.testing.assert_allclose(total[~january], predict(models["2025-02"], features[~january]))

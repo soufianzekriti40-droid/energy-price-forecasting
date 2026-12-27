@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from energy_forecast.features.build import build_features, calendar_features
+from energy_forecast.features.build import build_features, calendar_features, lag_by_days
 
 TZ = "Europe/Berlin"
 
@@ -52,48 +52,69 @@ def test_hour_skips_two_o_clock_on_the_spring_dst_day():
     assert calendar_features(index, TZ)["hour"].tolist() == [1, 3, 4]
 
 
-def test_lags_look_back_by_time():
+def test_lags_look_back_by_days():
     table = make_table()
-    features = build_features(table, [24, 168], TZ, with_weather=False)
+    features = build_features(table, [1, 7], TZ, with_weather=False)
     t = table.index[190]
-    assert (
-        features.loc[t, "price_lag_24h"] == table.loc[t - pd.Timedelta(hours=24), "price_day_ahead"]
-    )
-    assert (
-        features.loc[t, "price_lag_168h"]
-        == table.loc[t - pd.Timedelta(hours=168), "price_day_ahead"]
-    )
-    assert features["price_lag_24h"].iloc[:24].isna().all()
+    price = table["price_day_ahead"]
+    assert features.loc[t, "price_lag_1d"] == price[t - pd.Timedelta(hours=24)]
+    assert features.loc[t, "price_lag_7d"] == price[t - pd.Timedelta(hours=168)]
+    assert features["price_lag_1d"].iloc[:24].isna().all()
 
 
 def test_lag_does_not_pull_a_wrong_value_over_a_missing_hour():
     table = make_table()
     table = table.drop(table.index[50])  # the hour 50 is missing
-    features = build_features(table, [24], TZ, with_weather=False)
+    features = build_features(table, [1], TZ, with_weather=False)
     t = table.index[0] + pd.Timedelta(hours=74)  # its lag points at the missing hour
-    assert pd.isna(features.loc[t, "price_lag_24h"])
+    assert pd.isna(features.loc[t, "price_lag_1d"])
 
 
-def test_lags_below_24_hours_are_rejected():
+@pytest.mark.parametrize("days", [1, 7])
+def test_lags_never_reach_into_the_target_day(days):
+    # A whole year, so both clock changes are included.
+    index = pd.date_range("2024-01-01", "2024-12-31", freq="1h", tz="UTC")
+    day_number = pd.Series(index.tz_convert(TZ).tz_localize(None).normalize(), index=index)
+    lagged = lag_by_days(day_number, days, TZ).dropna()
+    assert (day_number[lagged.index] - lagged == pd.Timedelta(days=days)).all()
+    assert len(lagged) > 8000
+
+
+def test_lags_keep_the_local_hour_after_the_clock_change():
+    index = pd.date_range("2024-03-28", "2024-04-02", freq="1h", tz="UTC")
+    hour = pd.Series(index.tz_convert(TZ).hour, index=index)
+    t = pd.Timestamp("2024-03-31 12:00", tz=TZ)  # the clocks changed that night
+    assert lag_by_days(hour, 1, TZ)[t] == 12
+
+
+def test_lags_below_one_day_are_rejected():
     with pytest.raises(ValueError):
-        build_features(make_table(), [12], TZ, with_weather=False)
+        build_features(make_table(), [0], TZ, with_weather=False)
+
+
+def test_residual_load_change_compares_with_the_day_before():
+    table = make_table()
+    table.iloc[100:, table.columns.get_loc("wind_onshore_forecast")] = 0.0  # the wind stops
+    features = build_features(table, [1], TZ, with_weather=False)
+    assert features["residual_load_change"].iloc[99] == 0.0
+    assert features["residual_load_change"].iloc[100] == 20.0
 
 
 def test_residual_load_is_load_minus_wind_and_solar():
-    features = build_features(make_table(), [24], TZ, with_weather=False)
+    features = build_features(make_table(), [1], TZ, with_weather=False)
     assert (features["residual_load"] == 100.0 - 20.0 - 5.0 - 10.0).all()
 
 
 def test_features_contain_no_target_and_no_realized_values():
     for with_weather in (False, True):
-        features = build_features(make_table(), [24], TZ, with_weather=with_weather)
+        features = build_features(make_table(), [1], TZ, with_weather=with_weather)
         assert "price_day_ahead" not in features.columns
         assert not any(name.endswith("_realized") for name in features.columns)
 
 
 def test_weather_columns_only_when_requested():
-    without = build_features(make_table(), [24], TZ, with_weather=False)
-    with_weather = build_features(make_table(), [24], TZ, with_weather=True)
+    without = build_features(make_table(), [1], TZ, with_weather=False)
+    with_weather = build_features(make_table(), [1], TZ, with_weather=True)
     assert "temperature_2m_berlin" not in without.columns
     expected = {"temperature_2m_berlin", "wind_speed_10m_berlin", "shortwave_radiation_berlin"}
     assert expected <= set(with_weather.columns)

@@ -85,3 +85,19 @@ Training writes its predictions to data/processed/predictions.parquet and the ev
 
 ## 028: SHAP explains the model, not the market
 Training saves the main model (without weather) and its features; the explanation step splits every prediction into a base value plus one contribution per feature. A test checks that they add up exactly to the prediction. Findings on 2025: residual load dominates (mean contribution 27.1 EUR/MWh), then the price 24 hours earlier (8.6) and 168 hours earlier (5.9); is_weekend adds nothing beyond weekday. Load, wind and solar look small only because residual load already contains them. On the worst day, 2025-01-15 (predicted 135, actual 222), residual load pushed the prediction up by 44. In the training years, hours with a similar residual load (50 to 55 GW) had a median price of 149, so the inputs alone did not point to 222. A cause outside the inputs (for example power plant outages, neighbouring countries, gas prices) is plausible but not verified. The model file is a joblib file: only load files created by this project, and train again after a scikit-learn update.
+
+## 029: Model improvements that were kept, and one that was not
+Each idea was tested separately on 2025 and checked on 2024 (there with training data from 2023 on), so that a lucky result in one year is noticed. MAE in EUR/MWh, each row compared with the one above unless stated:
+
+| Step | 2025 | 2024 |
+|---|---|---|
+| Model of decision 026 | 13.57 | 23.47 |
+| Lags by local day instead of 24 and 168 hours | 13.38 | 23.41 |
+| + change of the residual load against the day before | 12.22 | 20.62 |
+| + retraining every month | 11.81 | 16.43 |
+
+Kept: all three. The local lags also close a small leak: on the 25-hour day in October, '24 hours earlier' was an hour of the target day itself. They replace the lag rule of decision 024. The other two gains hold in both years when whole weeks are resampled (95 % intervals above zero). Retraining keeps all data since 2023; using only the last 12 months was clearly worse (17.75 in 2025, without the new feature).
+
+Not kept: yesterday's mean, lowest and highest price. On top of the final model they gave 11.76 in 2025 (no reliable difference) and 15.66 in 2024 (better). A feature that helps in only one of two years was left out to keep the model simple; it can be tested again later.
+
+What did not improve: hours at 250 EUR/MWh and more are still predicted about 112 too low on average. Weather no longer helps noticeably (11.75 against 11.81). More than ten variants were compared on 2025, so 11.81 is slightly optimistic; the test year 2026 was not used. The numbers in decisions 026 to 028 describe the earlier model.

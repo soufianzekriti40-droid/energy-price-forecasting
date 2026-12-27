@@ -22,10 +22,11 @@ Mean error on the validation year 2025 (8,760 hours, EUR/MWh). The test year 202
 
 | Method | MAE | RMSE |
 |---|---|---|
-| Same hour one week earlier | 32.83 | 49.33 |
-| Same hour one day earlier | 25.97 | 40.45 |
-| Gradient boosting | 13.57 | 22.34 |
-| Gradient boosting + weather (optimistic, see limitations) | 13.24 | 21.60 |
+| Same hour last week | 32.81 | 49.38 |
+| Same hour yesterday | 25.97 | 40.45 |
+| Gradient boosting, trained once | 12.19 | 20.49 |
+| **Gradient boosting, retrained every month** | **11.81** | **19.79** |
+| Gradient boosting + weather (optimistic, see limitations) | 11.75 | 19.85 |
 
 The model settings were chosen on 2025, so these model errors are slightly optimistic.
 
