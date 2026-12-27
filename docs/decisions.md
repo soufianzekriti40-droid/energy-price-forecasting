@@ -127,3 +127,14 @@ The model was never run on 2026 before this decision. The rules are fixed first,
 - **Afterwards:** the result is reported as it is. The model is not changed because of it. If the model is developed further later, 2026 counts as a validation year and a new unseen period is needed.
 
 Expectation: a higher error than on 2025 (11.40), because the price level was higher in 2026 and the exploration showed extreme prices in December.
+
+## 034: Result of the final test
+Run once on 2026-12-27, with the code of commit df22e7a and the rules of decision 033. MAE on 2026: 20.90 EUR/MWh, against 35.51 for the same hour yesterday, so the error is 41 % lower (whole weeks resampled: between 11 and 18 EUR/MWh better). RMSE 35.51 against 58.48. On 2025 the improvement was 56 %.
+
+**What went wrong:** the monthly mean price rose from 110 in January to 242 in November, and the model followed too slowly. It was 13.3 too low on average (2025: 1.3) and up to 28 too low in October. The spike of 2026-12-03 is not the main reason: without that day the MAE would still be 20.33.
+
+**Likely cause:** an input that is missing. A model calculation by Fraunhofer ISE for the autumn of 2026 (reported at cleanthinking.de/gaspreis-treibt-strompreis) attributes about 72 of the 91 EUR/MWh increase over the previous year to the gas price. Our model only notices gas indirectly, through yesterday's and last week's electricity price. It may also have hurt that training starts in 2023 and so leaves out the expensive gas of 2022 (decision 026); this has not been tested.
+
+**What was right:** the change model (20.40) coped much better with the new price level than the price model (23.17), which was the reason to combine them (decision 031). The change model alone was slightly better than the average. The main model is not switched because of that: choosing by the test result would make the test worthless.
+
+**For a later version:** add the gas price, and probably the CO2 price, as known on the morning of the forecast. 2026 then counts as a validation year. The new unseen period starts on 2027-01-01.
