@@ -12,3 +12,9 @@ gradient_boosting:      # passed on to scikit-learn's HistGradientBoostingRegres
   max_iter: 500
   early_stopping: false # scikit-learn would hold out random hours, which breaks the time order
   random_state: 42
+error_analysis:
+  method: gradient boosting
+  baseline: price 24 hours earlier
+  period: valid
+  price_bands: [0, 50, 100, 150, 250]   # EUR/MWh, lower edge included
+  worst_days: 10
