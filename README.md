@@ -49,8 +49,8 @@ uv run python -m energy_forecast.ingestion.run     # download raw data (about 20
 uv run python -m energy_forecast.cleaning.run      # build data/interim/hourly.parquet
 uv run python -m energy_forecast.validation.run    # check the table, write reports/validation.json
 uv run python -m energy_forecast.models.train      # train and compare, write reports/model_comparison.csv
-uv run python -m energy_forecast.evaluation.run    # where the model is wrong, write reports/error_analysis.md
-uv run python -m energy_forecast.evaluation.explain # why it predicts what it predicts (SHAP), write reports/explanations.md
+uv run python -m energy_forecast.evaluation.run    # where the model is wrong, write reports/error_analysis_<period>.md
+uv run python -m energy_forecast.evaluation.explain # why it predicts what it predicts (SHAP), write reports/explanations_<period>.md
 uv run mlflow ui --backend-store-uri sqlite:///mlruns/mlflow.db   # browse all training runs at http://127.0.0.1:5000
 uv run pytest
 uv run ruff check .

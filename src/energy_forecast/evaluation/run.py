@@ -82,21 +82,19 @@ def main() -> None:
     if not source.exists():
         raise SystemExit("No predictions found. Run energy_forecast.models.train first.")
     predictions = pd.read_parquet(source)
-    predictions = predictions[predictions["period"] == settings["period"]]
-
-    bands = settings["price_bands"]
-    model = add_context(predictions, settings["method"], tz, bands)
-    baseline = add_context(predictions, settings["baseline"], tz, bands)
-
     reports = PROJECT_ROOT / paths["reports"]
     reports.mkdir(parents=True, exist_ok=True)
-    report = build_report(
-        model, baseline, settings["method"], settings["period"], settings["worst_days"]
-    )
-    (reports / "error_analysis.md").write_text(report, encoding="utf-8")
-    plot_errors(model, baseline, reports / "error_analysis.png")
-    print(report)
-    logger.info("Wrote error_analysis.md and error_analysis.png to %s", reports)
+
+    # One report per period: the validation year, and the test year once it is unlocked.
+    for period, rows in predictions.groupby("period", sort=False):
+        bands = settings["price_bands"]
+        model = add_context(rows, settings["method"], tz, bands)
+        baseline = add_context(rows, settings["baseline"], tz, bands)
+        report = build_report(model, baseline, settings["method"], period, settings["worst_days"])
+        (reports / f"error_analysis_{period}.md").write_text(report, encoding="utf-8")
+        plot_errors(model, baseline, reports / f"error_analysis_{period}.png")
+        print(report)
+        logger.info("Wrote error_analysis_%s.md and .png to %s", period, reports)
 
 
 if __name__ == "__main__":

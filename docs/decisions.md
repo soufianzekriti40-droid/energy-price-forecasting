@@ -116,3 +116,14 @@ Price spikes remain the weak point (250 EUR/MWh and more: 106 too low on average
 Decision 007 says that the forecasts of load, wind and solar for day D are known at midday on D-1. This was never verified, and for wind and solar it is doubtful: a study of the same market (arXiv 2612.07658) leaves the official forecasts out because their timestamps reach until 18:00 on D-1, after the auction. When SMARD itself publishes them has not been checked.
 
 The forecasts stay in the model, for two reasons: much of the published research uses them in the same way, and companies on this market can buy wind and solar forecasts in the morning. But the results rest on an assumption: that a forecast of similar quality is available before the auction. This is stated in the README. The study without official forecasts reports an MAE of 16.75 for its best model on 2025, against 11.40 here; part of that difference probably comes from this assumption, so the two numbers must not be compared as if they were equal. A stricter version could use Open-Meteo's archived weather forecasts instead.
+
+## 033: Rules of the final test, written before the result is known
+The model was never run on 2026 before this decision. The rules are fixed first, so that they cannot be adjusted to the result.
+
+- **Model:** the average of two models (decision 031) with the settings in configs/modeling.yaml at this commit.
+- **Main number:** MAE over all judged hours, compared with 'same hour yesterday'. RMSE and the other methods are reported as well.
+- **Period:** 2026-01-01 to 2026-12-25, the last day with prices in the table. Hours without a price or without one of the two price lags are left out for all methods; that concerns 2026-11-21, which is empty at SMARD, and the days 2026-11-22 and 2026-11-28, whose lags point to it.
+- **Retraining:** every month, on data from before that month, exactly as in the validation year. Data of 2026 is therefore used for training, but only after it has been predicted.
+- **Afterwards:** the result is reported as it is. The model is not changed because of it. If the model is developed further later, 2026 counts as a validation year and a new unseen period is needed.
+
+Expectation: a higher error than on 2025 (11.40), because the price level was higher in 2026 and the exploration showed extreme prices in December.

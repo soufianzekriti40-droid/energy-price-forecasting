@@ -26,8 +26,8 @@ hourly.parquet -> features -> baselines + gradient boosting -> reports/model_com
                                    +-> mlruns/ (logbook: settings, errors, code and data version)
                                    |
                                    +-> saved predictions, models and features
-                                         -> error analysis -> reports/error_analysis.md
-                                         -> SHAP           -> reports/explanations.md
+                                         -> error analysis -> reports/error_analysis_<period>.md
+                                         -> SHAP           -> reports/explanations_<period>.md
 ```
 
 Planned (Phases 4 and 5):
@@ -93,8 +93,9 @@ user question -> retrieve from the index -> LLM answer with citations
 ### Evaluation (`src/energy_forecast/evaluation/`)
 - **Purpose:** show in which situations the model is wrong, and which inputs drive its predictions.
 - **Input:** the files saved by the training step. The model is not trained again.
-- **Error analysis:** `reports/error_analysis.md` (error by price band, hour, month, day type, and the worst days) and `reports/error_analysis.png`. Run: `uv run python -m energy_forecast.evaluation.run`
-- **Explanations (SHAP):** `data/processed/shap_values.parquet` (the base value and one contribution per feature for every hour), `reports/explanations.md` (feature importance and the worst days) and `reports/shap_importance.png`. Run: `uv run python -m energy_forecast.evaluation.explain`
+- **Periods:** one set of reports for the validation year (`valid`) and one for the test year (`test`).
+- **Error analysis:** `reports/error_analysis_<period>.md` (error by price band, hour, month, day type, and the worst days) and `reports/error_analysis_<period>.png`. Run: `uv run python -m energy_forecast.evaluation.run`
+- **Explanations (SHAP):** `data/processed/shap_values.parquet` (the base value and one contribution per feature for every hour), `reports/explanations_<period>.md` (feature importance and the worst days) and `reports/shap_importance_<period>.png`. Run: `uv run python -m energy_forecast.evaluation.explain`
 - **Limit:** SHAP explains the model, not the market (decision 028).
 
 ### Exploration (`notebooks/01_eda.py`)

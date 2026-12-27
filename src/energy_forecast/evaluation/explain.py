@@ -34,6 +34,7 @@ def plot_importance(values: pd.Series, path: Path) -> None:
 
 
 def build_report(
+    period: str,
     base: pd.Series,
     contributions: pd.DataFrame,
     features: pd.DataFrame,
@@ -43,7 +44,7 @@ def build_report(
 ) -> str:
     """Readable explanation report; later also a source for the RAG explainer."""
     parts = [
-        "# What drives the predictions (SHAP)",
+        f"# What drives the predictions (SHAP, {period} period)",
         "Every prediction is a base value (roughly the average price in the training data) "
         "plus one contribution per feature. The model is retrained every month, so the base value "
         f"changes too: here between {base.min():.1f} and {base.max():.1f} EUR/MWh.",
@@ -77,20 +78,23 @@ def main() -> None:
         raise SystemExit("No saved model found. Run energy_forecast.models.train first.")
     models = joblib.load(model_file)
     predictions = pd.read_parquet(processed / "predictions.parquet")
-    predictions = predictions[predictions["period"] == errors["period"]]
     features = pd.read_parquet(processed / "features.parquet").loc[predictions.index]
 
     logger.info("Explaining %d predictions, this can take a minute", len(features))
     base, contributions = explain_monthly(models, features, tz)
     save_parquet_atomic(processed / "shap_values.parquet", contributions.assign(base_value=base))
 
-    context = add_context(predictions, "gradient boosting", tz, errors["price_bands"])
-    report = build_report(base, contributions, features, context, settings["days"], tz)
     reports.mkdir(parents=True, exist_ok=True)
-    (reports / "explanations.md").write_text(report, encoding="utf-8")
-    plot_importance(importance(contributions), reports / "shap_importance.png")
-    print(report)
-    logger.info("Wrote explanations.md and shap_importance.png to %s", reports)
+    for period, rows in predictions.groupby("period", sort=False):
+        part = contributions.loc[rows.index]
+        context = add_context(rows, "gradient boosting", tz, errors["price_bands"])
+        report = build_report(
+            period, base[rows.index], part, features.loc[rows.index], context, settings["days"], tz
+        )
+        (reports / f"explanations_{period}.md").write_text(report, encoding="utf-8")
+        plot_importance(importance(part), reports / f"shap_importance_{period}.png")
+        print(report)
+        logger.info("Wrote explanations_%s.md and shap_importance_%s.png", period, period)
 
 
 if __name__ == "__main__":
