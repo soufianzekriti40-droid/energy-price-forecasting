@@ -3,7 +3,7 @@ import pandas as pd
 import pytest
 
 from energy_forecast.models.boosting import fit_predict
-from energy_forecast.models.train import compare_methods
+from energy_forecast.models.train import compare_methods, make_predictions
 
 TZ = "Europe/Berlin"
 PARAMS = {"max_iter": 20, "early_stopping": False, "random_state": 0}
@@ -52,12 +52,12 @@ def test_empty_training_period_is_rejected():
 
 
 def test_model_beats_the_baselines_when_the_price_follows_the_load():
-    results = compare_methods(make_table(), MODELING, TZ).set_index("method")
+    results = compare_methods(make_predictions(make_table(), MODELING, TZ)).set_index("method")
     assert results.loc["gradient boosting", "mae"] < results.loc["price 24 hours earlier", "mae"]
 
 
 def test_all_methods_are_judged_on_the_same_hours_and_the_test_period_stays_hidden():
-    results = compare_methods(make_table(), MODELING, TZ)
+    results = compare_methods(make_predictions(make_table(), MODELING, TZ))
     assert len(results) == 4
     assert results["hours"].nunique() == 1
     assert set(results["period"]) == {"valid"}
